@@ -8,6 +8,25 @@ struct SameColor
   bool operator()(const Candidate &a, const Candidate &b) const { return a.second == b.second; }
 };
 
+void test_key_comparators()
+{
+  struct Labeled
+  {
+    int value, color;
+  };
+  using ByColor = SameMember<&Labeled::color>;
+  static_assert(ByColor{}(Labeled{3, 1}, Labeled{4, 1}));
+  static_assert(!ByColor{}(Labeled{3, 1}, Labeled{3, 2}));
+  static_assert(SameMember<&Candidate::second>{}(Candidate{3, 1}, Candidate{4, 1}));
+  static_assert(!SameSecond{}(Candidate{3, 1}, Candidate{3, 2}));
+
+  using T = tuple<ll, int, int>;
+  using M = TopKArrayMonoid<T, 2, less<T>, SameTupleElement<2>>;
+  M::S a = {{3, 0, 1}, {5, 0, 2}};
+  M::S b = {{2, 1, 1}, {4, 1, 3}};
+  assert(M::op(a, b).content() == vc<T>({{2, 1, 1}, {4, 1, 3}}));
+}
+
 template <int k, class Compare>
 void test_candidates()
 {
@@ -42,7 +61,7 @@ void test_candidates()
 // dp[i][j][color] の「最後の色が異なる」遷移を上位 2 色に圧縮し、全部分列と比較。
 void test_dp()
 {
-  using Best = TopKArray<Candidate, 2, greater<Candidate>, SameColor>;
+  using Best = TopKArray<Candidate, 2, greater<Candidate>, SameSecond>;
   mt19937 rng(123456);
   repi(tc, 800)
   {
@@ -85,6 +104,7 @@ void test_dp()
 
 int main()
 {
+  test_key_comparators();
   test_candidates<1, less<Candidate>>();
   test_candidates<2, less<Candidate>>();
   test_candidates<5, less<Candidate>>();

@@ -23,14 +23,7 @@ private:
   void update_edge_costs(int s, vc<optional<Dist>> &res) const
   {
     using Candidate = pair<Dist, int>;
-    struct SameFirstEdge
-    {
-      bool operator()(const Candidate &a, const Candidate &b) const
-      {
-        return a.second == b.second;
-      }
-    };
-    using Best = TopKArray<Candidate, 2, less<Candidate>, SameFirstEdge>;
+    using Best = TopKArray<Candidate, 2, less<Candidate>, SameSecond>;
     pql<tuple<Dist, int, int>> que;
     fec(e : g.out_edges(s))
     {

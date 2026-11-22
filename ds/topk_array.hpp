@@ -2,11 +2,35 @@
 
 #include "../template/template_all_but_modint.hpp"
 
+template <auto Member>
+struct SameMember
+{
+  template <class T>
+  constexpr bool operator()(const T &a, const T &b) const
+  {
+    return (a.*Member) == (b.*Member);
+  }
+};
+
+template <std::size_t I>
+struct SameTupleElement
+{
+  template <class T>
+  constexpr bool operator()(const T &a, const T &b) const
+  {
+    return std::get<I>(a) == std::get<I>(b);
+  }
+};
+
+using SameSecond = SameTupleElement<1>;
+
 /**
  * @brief 要素の追加・上位 $k$ 個の管理
  * @docs docs/ds/topk_array.md
  */
 
+// SameKey があるとき、キーが同じものは 1 個まで
+// SameKey を使う書き方例: (値, 色) のペアについて TopKArray<pll, 2, less<pll>, SameMember<&pll::second>>;
 template <class T, int k, class Compare = less<T>, class SameKey = void>
 struct TopKArray
 {
@@ -94,6 +118,8 @@ public:
   }
 };
 
+// SameKey があるとき、キーが同じものは 1 個まで
+// SameKey を使う書き方例: (値, 色) のペアについて TopKArrayMonoid<pll, 2, less<pll>, SameMember<&pll::second>>;
 template <class T, int k, class Compare = less<T>, class SameKey = void>
 struct TopKArrayMonoid
 {
