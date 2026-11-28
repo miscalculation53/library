@@ -193,7 +193,7 @@ void test_k_valued()
     const int n = 1 + rng() % 5;
     vc<int> ks(n);
     for (int &k : ks) k = 1 + rng() % 4;
-    K_ProjectSelectionProblem<ll, 1000> p(n, [&](int i) { return ks[i]; });
+    K_ProjectSelectionProblem<ll> p(n, [&](int i) { return ks[i]; });
     vvc<ll> unary(n);
     vc<tuple<int, int, vvc<ll>>> pairwise;
     for (int i = 0; i < n; i++)

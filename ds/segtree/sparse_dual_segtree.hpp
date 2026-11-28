@@ -35,6 +35,8 @@ public:
 
   // [l, r) に作用 f を適用する
   void apply(ll l, ll r, const F &f) { tree.apply(l, r, f); }
+  template <class L, class R>
+  void apply_relaxed(L l, R r, const F &f) { tree.apply_relaxed(l, r, f); }
 
   // 保持している区間を (左端, 右端, 一点の値) の順で返す
   vc<tuple<ll, ll, S>> content() const { return tree.content(); }

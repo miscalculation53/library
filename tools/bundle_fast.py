@@ -588,7 +588,7 @@ def finish_layout(api, text: str, original: str, owners, *, feature_token=None) 
     portable = re.compile(r"__STDCPP_FLOAT128_T__|LIBRARY_HAS_FLOAT128|LIBRARY_USE_QUADMATH")
     for i, line in enumerate(visible):
         if re.match(r"\s*#\s*(?:if|ifdef|ifndef)\b", line):
-            stack.append([i, [], True])
+            stack.append([i, [], owners[i] is not None])
         if re.match(r"\s*#\s*(?:if|ifdef|ifndef|elif|else|endif)\b", line) and stack:
             stack[-1][1].append(i)
             stack[-1][2] &= not bool(portable.search(line))
@@ -653,14 +653,14 @@ def cache_key(text: str, compiler) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def freeze_conditions(api, text: str, compiler) -> str | None:
+def freeze_conditions(api, text: str, compiler, owners=()) -> str | None:
     lines = text.splitlines(keepends=True)
     visible = api.preprocessor_lines(text)
     stack, groups = [], []
     feature = re.compile(r"__STDCPP_FLOAT128_T__|LIBRARY_HAS_FLOAT128|LIBRARY_USE_QUADMATH")
     for i, line in enumerate(visible):
         if re.match(r"\s*#\s*(?:if|ifdef|ifndef)\b", line):
-            stack.append([i, [], bool(feature.search(line))])
+            stack.append([i, [], bool(feature.search(line)) or bool(owners and owners[i] is None)])
         if re.match(r"\s*#\s*(?:if|ifdef|ifndef|elif)\b", line):
             if not stack:
                 return None
@@ -985,6 +985,9 @@ def try_cleanup(api, text: str, *, compiler, writer, reporter, target_bytes: int
     normalized = initial
     if not owners:
         return None
+    compiler.source_feature_token = feature_token
+    if compiler.source_conditionals is None:
+        compiler.source_conditionals = api.source_conditional_blocks(text, [owner is None for owner in owners])
     macros = compiler.all_macro_definitions(text)
     dependencies = {name: set(api.code_identifiers("\n".join(bodies))) for name, bodies in macros.items()}
     roots = names - {"assert"}
@@ -1044,7 +1047,7 @@ def try_cleanup(api, text: str, *, compiler, writer, reporter, target_bytes: int
     except (OSError, ValueError, KeyError):
         pass
     reporter.phase("features", "checking optional definition groups")
-    current = freeze_conditions(api, initial, compiler)
+    current = freeze_conditions(api, initial, compiler, owners)
     if current is None:
         return None
     checkpoint = None

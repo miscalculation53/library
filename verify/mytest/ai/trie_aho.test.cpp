@@ -15,8 +15,8 @@ void test_trie()
     vc<int> s(rng() % 8);
     for (auto &c : s) c = rng() % 3;
     int from = rng() % paths.num_of_vertices<int>();
-    auto path = paths.insert<int>(s, from);
-    assert(terminals.insert_last<int>(s, from) == path.back());
+    auto path = paths.ensure_path<int>(s, from);
+    assert(terminals.ensure_node<int>(s, from) == path.back());
     assert(path.size() == s.size() + 1 && path.front() == from);
     repi(i, 1, path.size())
     {
@@ -30,8 +30,8 @@ void test_trie()
   assert(paths.num_of_vertices() == int(labels.size()));
   repi(v, labels.size())
   {
-    assert(paths.to_string<int>(v) == labels[v]);
-    assert(terminals.to_string<int>(v) == labels[v]);
+    assert(paths.to_vector<int>(v) == labels[v]);
+    assert(terminals.to_vector<int>(v) == labels[v]);
     assert(paths.parent(v) == terminals.parent(v));
     repi(c, 3) assert(paths.child(v, c) == terminals.child(v, c));
   }
@@ -44,14 +44,14 @@ void test_aho(const vvc<int> &patterns)
   index[{}] = 0;
   for (const auto &s : patterns)
   {
-    auto path = trie.insert<int>(s);
+    auto path = trie.ensure_path<int>(s);
     repi(i, path.size()) index[vc<int>(s.begin(), s.begin() + i)] = path[i];
   }
   AhoCorasick<3> aho(patterns);
   assert(aho.trie.num_of_vertices() == trie.num_of_vertices());
   for (const auto &[s, v] : index)
   {
-    assert(aho.trie.to_string<int>(v) == s);
+    assert(aho.trie.to_vector<int>(v) == s);
     if (v == 0) assert(!aho.failure(v));
     else
     {
@@ -113,9 +113,9 @@ void test_aho_character_type()
   Trie<3> trie;
   fec(s : patterns)
   {
-    auto path = trie.template insert<int>(s);
-    assert(trie.template insert_last<int>(s) == path.back());
-    assert(trie.template to_string<C>(path.back()) == s);
+    auto path = trie.template ensure_path<int>(s);
+    assert(trie.template ensure_node<int>(s) == path.back());
+    assert(trie.template to_vector<C>(path.back()) == s);
   }
 }
 

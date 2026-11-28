@@ -72,7 +72,7 @@ public:
   optional<vc<int>> circuit(int e) const
   {
     assert(0 <= e && e < size() && !used_[e]);
-    auto coefficient = basis_.coordinates(columns_[e]);
+    auto coefficient = basis_.restore(columns_[e]);
     if (!coefficient) return nullopt;
     vc<int> result;
     for (int i = 0; i < int(selected_.size()); i++) if ((*coefficient)[i] != F::e0())

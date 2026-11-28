@@ -287,3 +287,27 @@ DynamicBitset& set_word(int i, Word value)
 ##### 計算量
 
 - $O(1)$。
+
+#### 制約を緩めた区間操作
+
+```cpp
+all_relaxed(l, r)
+and_slice_relaxed(l, r, source, bl)
+any_relaxed(l, r)
+assign_slice_relaxed(l, r, source, bl)
+count_relaxed(l, r)
+flip_range_relaxed(l, r)
+none_relaxed(l, r)
+or_slice_relaxed(l, r, source, bl)
+reset_range_relaxed(l, r)
+set_range_relaxed(l, r, value)
+xor_slice_relaxed(l, r, source, bl)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+空区間では `count_relaxed` は `0`、`any_relaxed` は `false`、`none_relaxed`・`all_relaxed` は `true`。更新は同じオブジェクトへの参照を返す。スライスは元の対応 `source[bl + i - l]` を保ち、左端を切り詰めた分だけ参照元の開始位置も進める。`bl` には通常版と同じ条件を課す。OR 更新のコールバックは、新たに立った保持範囲内のビットにだけ呼ぶ。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

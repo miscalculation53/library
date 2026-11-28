@@ -115,9 +115,16 @@ public:
   // [lx, rx) × [ly, ry) の重み和を答えるクエリを追加
   void rectangle_sum(I lx, I rx, I ly, I ry)
   {
+    assert(!(rx < lx) && !(ry < ly));
     qs.eb(lx, ly, ry, qs.size());
     qs.eb(rx, ly, ry, qs.size());
   }
+  void rectangle_sum_relaxed(I lx, I rx, I ly, I ry)
+  {
+    if (!(lx < rx) || !(ly < ry)) rx = lx, ry = ly;
+    rectangle_sum(lx, rx, ly, ry);
+  }
+
   // クエリにまとめて答える
   vc<S> run()
   {

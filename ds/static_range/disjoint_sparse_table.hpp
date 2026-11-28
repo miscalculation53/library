@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 /**
@@ -51,6 +53,13 @@ public:
     auto [wl, wr] = prod_left_right(l, r);
     return M::op(wl, wr);
   }
+  template <class L, class R>
+  S prod_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? M::e() : prod(a, b);
+  }
+
   // prod[l, r) = wl • wr となるような (wl, wr) を返す
   // 使用場面：最終的な答えとしては一般の元の積がいらない場合
   pair<S, S> prod_left_right(int l, int r) const
@@ -62,6 +71,12 @@ public:
       return {dat[0][l], M::e()};
     const int j = msb_pos(l ^ (r - 1));
     return {dat[j][l], dat[j][r - 1]};
+  }
+  template <class L, class R>
+  pair<S, S> prod_left_right_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return prod_left_right(a, b);
   }
 
   vc<S> content() const { return dat.empty() ? vc<S>{} : dat[0]; }

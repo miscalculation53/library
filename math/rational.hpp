@@ -5,6 +5,7 @@
 #include "../utils/is_integral_ext.hpp"
 #include "../utils/integer_arithmetic.hpp"
 #include "../utils/larger_int.hpp"
+#include "compare_fraction.hpp"
 
 /**
  * @brief 演算時に gcd を使わない有理数
@@ -146,7 +147,7 @@ public:
       return {num, den};
   }
 
-  Rational operator-() const { return {-num, den}; }
+  Rational operator-() const { return {T(-num), den}; }
 
   Rational operator+() const { return *this; }
 
@@ -322,8 +323,13 @@ public:
       return lhs.is_infinite() && rhs.is_infinite() && lhs.num == rhs.num;
     if (lhs.den == rhs.den)
       return lhs.num == rhs.num;
-    using C = larger_int_t<T>;
-    return C(lhs.num) * C(rhs.den) == C(rhs.num) * C(lhs.den);
+    if constexpr (is_integral_ext<T>)
+      return compare_fraction(lhs.num, lhs.den, rhs.num, rhs.den) == 0;
+    else
+    {
+      using C = larger_int_t<T>;
+      return C(lhs.num) * C(rhs.den) == C(rhs.num) * C(lhs.den);
+    }
   }
 
   friend bool operator!=(const Rational &lhs, const Rational &rhs) { return !(lhs == rhs); }
@@ -349,8 +355,13 @@ public:
     }
     if (lhs.den == rhs.den)
       return lhs.num < rhs.num;
-    using C = larger_int_t<T>;
-    return C(lhs.num) * C(rhs.den) < C(rhs.num) * C(lhs.den);
+    if constexpr (is_integral_ext<T>)
+      return compare_fraction(lhs.num, lhs.den, rhs.num, rhs.den) < 0;
+    else
+    {
+      using C = larger_int_t<T>;
+      return C(lhs.num) * C(rhs.den) < C(rhs.num) * C(lhs.den);
+    }
   }
 
   template <class U = T, enable_if_t<is_rational_ordered_v<U>, int> = 0>

@@ -159,7 +159,7 @@ void clipping()
   mt19937_64 rng(0xC07C20261031ULL);
   for (int trial = 0; trial < 300; ++trial)
   {
-    ConvexCut<ll> state(5);
+    ConvexCut<ll> state(box);
     auto constraints = original;
     for (int step = 0; step < 12; ++step)
     {
@@ -179,7 +179,7 @@ void clipping()
       auto copy = state;
       auto moved = move(copy);
       assert(moved.nw_poly() == expected);
-      ConvexCut<ll> assigned(0);
+      ConvexCut<ll> assigned;
       assigned = state;
       assigned.cut(P(100,0),P(100,1));
       assert(state.nw_poly() == expected);
@@ -192,7 +192,7 @@ void clipping()
   assert((segment.nw_poly() == vector<PQ>{{Q(2),Q(0)}}));
   segment.cut(P(3,1),P(3,-1));
   assert(segment.empty());
-  ConvexCut<ll> point(0);
+  ConvexCut<ll> point(vector<P>{{0, 0}});
   point.cut(P(),P(0,1));
   assert(point.nw_poly() == vector<PQ>{PQ()});
   point.cut(P(1,1),P(1,0));
@@ -210,8 +210,8 @@ void clipping()
   assert(precise.size() == 4);
 #ifdef LOCAL
   cp::options::es_style = cp::types::es_style_t::no_es;
-  auto text = cp::export_var(ConvexCut<ll>(5));
-  assert(text.find("content()") != string::npos && text.find("x=") != string::npos);
+  auto text = cp::export_var(ConvexCut<ll>(box));
+  assert(text.find("content()") != string::npos && text.find("first") != string::npos && text.find("second") != string::npos);
 #endif
 }
 

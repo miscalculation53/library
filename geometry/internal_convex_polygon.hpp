@@ -5,9 +5,14 @@
 namespace geometry_detail
 {
 // 巡回する凸境界を、共線の中間点を省いた反時計回りの点列にそろえる。
-template <class T> vector<Point<T>> normalize_convex_polygon(const vector<Point<T>> &input,
+template <class T, class Calc = void> vector<Point<T>> normalize_convex_polygon(const vector<Point<T>> &input,
                                                            ld eps)
 {
+  auto turn = [&](const Point<T> &a, const Point<T> &b, const Point<T> &c)
+  {
+    if constexpr (is_void_v<Calc>) return orientation(a, b, c, eps);
+    else return orientation(Point<Calc>(a), Point<Calc>(b), Point<Calc>(c), eps);
+  };
   vector<Point<T>> p;
   p.reserve(input.size());
   for (const auto &q : input) if (p.empty() || p.back() != q) p.push_back(q);
@@ -16,7 +21,7 @@ template <class T> vector<Point<T>> normalize_convex_polygon(const vector<Point<
   int direction = 0;
   for (size_t i = 0; i < p.size(); ++i)
   {
-    direction = orientation(p[i], p[(i + 1) % p.size()], p[(i + 2) % p.size()], eps);
+    direction = turn(p[i], p[(i + 1) % p.size()], p[(i + 2) % p.size()]);
     if (direction) break;
   }
   if (direction == 0)
@@ -31,7 +36,7 @@ template <class T> vector<Point<T>> normalize_convex_polygon(const vector<Point<
   vector<Point<T>> corners;
   corners.reserve(p.size());
   for (size_t i = 0; i < p.size(); ++i)
-    if (orientation(p[(i + p.size() - 1) % p.size()], p[i], p[(i + 1) % p.size()], eps))
+    if (turn(p[(i + p.size() - 1) % p.size()], p[i], p[(i + 1) % p.size()]))
       corners.push_back(p[i]);
   reorder_polygon(corners);
   return corners;

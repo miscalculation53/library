@@ -32,7 +32,7 @@ constexpr typename G::S pow_group(typename G::S x, I k);
 
 `pow_monoid` は単位元に `x` を `k` 回結合した結果を返す。`pow_group` は負の指数にも対応し、逆元のべき乗を返す。指数が `0` なら単位元を返す。
 
-対応する `M::pow(x, k)`・`G::pow(x, k)` を呼び出せる場合はそれを使い、それ以外は繰り返し二乗法を使う。呼び出し可能性の判定には、従来どおり引数の暗黙変換を含む。各演算が定数式評価に対応していれば、定数式でも利用できる。
+対応する `M::pow(x, k)`・`G::pow(x, k)` を呼び出せる場合はそれを使い、それ以外は繰り返し二乗法を使う。
 
 ##### 制約
 
@@ -51,7 +51,7 @@ template <class I>
 static constexpr S pow(const S& x, I k);
 ```
 
-`e()` に `x` を `k` 回結合した結果を返す。`k = 0` なら `e()` を返す。`GroupTrivial` の第1引数は値渡し、従来の `MonoidLenSum` と一部の作用つきモノイドの指数型は `ll` である。
+`e()` に `x` を `k` 回結合した結果を返す。`k = 0` なら `e()` を返す。`GroupTrivial` の第1引数は値渡し、`MonoidLenSum` と一部の作用つきモノイドの指数型は `ll` である。
 
 ##### 制約
 
@@ -83,4 +83,4 @@ static constexpr S pow(const S& x, I k);
 
 `OppositeMonoid`・`OppositeGroup` は元の要素の `pow` を、`NormalAndOppositeMonoid`・`NormalAndOppositeGroup` は各成分の `pow` を使う。同じ要素の反復では、結合順序の反転によって結果が変わらない性質を利用する。
 
-転送先が指数型に対応する `pow` を持つ場合は、その計算量を引き継ぐ。それ以外は元の指数型を保って二分累乗し、$O(\log k)$ 回結合する。群の負の指数は、従来どおり `pow_group` が逆元を取って処理する。
+転送先が指数型に対応する `pow` を持つ場合は、その計算量を引き継ぐ。それ以外は元の指数型を保って二分累乗し、$O(\log k)$ 回結合する。群の負の指数は `pow_group` が逆元を取って処理する。

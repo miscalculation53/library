@@ -48,6 +48,10 @@ public:
     assert(!(r < l));
     return sums.sum(LB<int>(xs, l), LB<int>(xs, r));
   }
+  S sum_relaxed(const I &l, const I &r) const
+  {
+    return l < r ? sum(l, r) : G::e();
+  }
 
   // 座標ごとにまとめた (座標, 重み) を座標順に返す
   vc<pair<I, S>> content() const

@@ -26,7 +26,7 @@ void main2()
 {
   LL(N);
   VEC(string, N, S);
-  vvl A;
+  vstr A;
   A.reserve(N);
   array<bool, 1 + 26 + 26 * 26> seen{};
   for (const auto &s : S)
@@ -38,9 +38,9 @@ void main2()
       if (seen[code]) continue;
       seen[code] = true;
     }
-    A.eb(stov(s, 'a'));
+    A.eb(s);
   }
-  AhoCorasick<26> aho(A);
+  AhoCorasick<26, 'a'> aho(A);
   PRINT(aho.trie.num_of_vertices());
   rep(i, 1, aho.trie.num_of_vertices())
   {
@@ -50,7 +50,7 @@ void main2()
   rep(i, N)
   {
     ll v = 0;
-    fec(c : S.at(i)) v = *aho.trie.child(v, c - 'a');
+    fec(c : S.at(i)) v = *aho.trie.child(v, c);
     V.at(i) = v;
   }
   PRINT(V);

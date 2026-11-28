@@ -97,7 +97,7 @@ public:
   optional<vc<int>> circuit(int e) const
   {
     assert(0 <= e && e < size() && !selected[e]);
-    auto coefficient = basis.coordinates(vectors[e]);
+    auto coefficient = basis.restore(vectors[e]);
     if (!coefficient) return nullopt;
     vc<int> result;
     for (int i = 0; i < int(independent.size()); i++)

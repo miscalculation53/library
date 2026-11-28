@@ -24,8 +24,9 @@ public:
   CPP_DUMP_DEFINE_DATA(m, fac, ds);
 
   ZetaMobiusDivisorMultipleLarge() {}
-  template <class I>
-  ZetaMobiusDivisorMultipleLarge(ll m, const vc<PrimePower<I>> &fac) : m(m), fac(ALL(fac))
+  template <class F, enable_if_t<FactorizationRange<F>, int> = 0>
+  ZetaMobiusDivisorMultipleLarge(ll m, const F &input)
+    : m(m), fac(internal::factorization_vector<ll>(input))
   {
     pnum = fac.size();
     dnum = 1;

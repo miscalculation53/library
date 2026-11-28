@@ -82,6 +82,11 @@ public:
     upper_right_add(rx, ly, iw);
     upper_right_add(rx, ry, w);
   }
+  void rectangle_add_relaxed(I lx, I rx, I ly, I ry, const S &w)
+  {
+    if (lx < rx && ly < ry) rectangle_add(lx, rx, ly, ry, w);
+  }
+
   // (-∞, rx) × (-∞, ry) を群演算で集約するクエリを追加
   void lower_left_sum(I rx, I ry)
   {
@@ -98,6 +103,12 @@ public:
     lower_left_sum_internal(rx, ry, qn, false);
     qn++;
   }
+  void rectangle_sum_relaxed(I lx, I rx, I ly, I ry)
+  {
+    if (!(lx < rx) || !(ly < ry)) rx = lx, ry = ly;
+    rectangle_sum(lx, rx, ly, ry);
+  }
+
   // すべてのクエリに答える
   vc<S> run()
   {

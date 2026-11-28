@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "fenwick_tree.hpp"
@@ -32,6 +34,13 @@ public:
     fw.add(l, x);
     fw.add(r, G::inv(x));
   }
+  template <class L, class R>
+  void add_relaxed(L l, R r, S x)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) add(a, b, std::move_if_noexcept(x));
+  }
+
   void add(int p, S x) { add(p, p + 1, x); }
   void set(int p, S x) { add(p, p + 1, G::op(G::inv(get(p)), x)); }
   S get(int p) { return std::as_const(*this).get(p); }

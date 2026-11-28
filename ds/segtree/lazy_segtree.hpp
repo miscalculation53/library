@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 /*!
  * Portions corresponding to AtCoder Library (CC0-1.0): iterative lazy propagation and range products.
  * Upstream: atcoder/lazysegtree.hpp
@@ -112,6 +114,13 @@ public:
         update((r - 1) >> i);
     }
   }
+  template <class L, class R>
+  void apply_relaxed(L l, R r, const F &f)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) apply(a, b, f);
+  }
+
   S prod(int l, int r)
   {
     assert(0 <= l && l <= r && r <= n);
@@ -136,6 +145,13 @@ public:
     }
     return AM::op(sml, smr);
   }
+  template <class L, class R>
+  S prod_relaxed(L l, R r)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? AM::e() : prod(a, b);
+  }
+
   S all_prod() const { return dat[1]; }
 
   // i = l, ..., r-1 について x ← apply(x, get(i))
@@ -154,6 +170,13 @@ public:
     for (auto i : SegmentTreeRange(n).range_to_nodes_from_left(l, r))
       x = apply(x, as_const(dat[i]));
     return x;
+  }
+  template <class X, class L, class R, class G>
+  X prod_apply_relaxed(L l, R r, X x, G &&apply)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a == b) return x;
+    return prod_apply<X>(a, b, std::forward<X>(x), apply);
   }
 
   local(vc<S> content() const

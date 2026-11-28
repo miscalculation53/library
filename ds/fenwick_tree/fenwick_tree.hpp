@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -49,6 +51,13 @@ public:
     }
     return s;
   }
+  template <class R>
+  S sum_relaxed(R r) const
+  {
+    auto [a, b] = relaxed_range(0, r, n);
+    return sum(b);
+  }
+
   // [l, r)
   // 逆元が必要
   S sum(int l, int r) const
@@ -67,6 +76,13 @@ public:
     }
     return G::op(G::inv(left), right);
   }
+  template <class L, class R>
+  S sum_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? G::e() : sum(a, b);
+  }
+
   // 逆元が必要
   S get(int i) const
   {

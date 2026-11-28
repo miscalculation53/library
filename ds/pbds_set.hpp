@@ -46,6 +46,11 @@ struct pbds_set : tree<T, null_type, Compare, rb_tree_tag, tree_order_statistics
     assert(!this->get_cmp_fn()(r, l));
     return lt_cnt(r) - lt_cnt(l);
   }
+  template <class I = ll>
+  I count_relaxed(const T &l, const T &r) const
+  {
+    return this->get_cmp_fn()(l, r) ? count<I>(l, r) : I(0);
+  }
 
   // x 未満で最大の要素のイテレータ (なければ nullopt)
   optional<typename base::const_iterator> lt_max_it(const T &x) const
@@ -170,6 +175,12 @@ public:
     assert(!Compare()(r, l));
     return lt_cnt(r) - lt_cnt(l);
   }
+  template <class I = ll>
+  I count_relaxed(const T &l, const T &r) const
+  {
+    return Compare()(l, r) ? count<I>(l, r) : I(0);
+  }
+
   
   // x 未満で最大の要素のイテレータ (なければ nullopt)
   optional<typename base::const_iterator> lt_max_it(const T &x) const

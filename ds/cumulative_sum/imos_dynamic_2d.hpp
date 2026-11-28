@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -55,6 +57,14 @@ public:
     if (ri < n && rj < m)
       d[ri][rj] = G::op(d[ri][rj], v);
   }
+  template <class LI, class RI, class LJ, class RJ>
+  void add_relaxed(LI li, RI ri, LJ lj, RJ rj, const S &v)
+  {
+    auto [a, b] = relaxed_range(li, ri, n);
+    auto [c, d] = relaxed_range(lj, rj, m);
+    if (a < b && c < d) add(a, b, c, d, v);
+  }
+
   // 位置 (i, j) の値を v にする。取得済みの位置にも使える。
   void set(int i, int j, const S &v)
   {

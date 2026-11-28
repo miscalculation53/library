@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "internal_sparse_interval_tree.hpp"
 #include "../internal_dump_content.hpp"
 
@@ -163,6 +165,8 @@ public:
 
   // [l, r) に作用 f を適用する
   void apply(ll l, ll r, const F &f) { Base::apply(l, r, f); }
+  template <class L, class R>
+  void apply_relaxed(L l, R r, const F &f) { Base::apply_relaxed(l, r, f); }
 
   // [l, r) の積を返す
   S prod(ll l, ll r) const
@@ -170,6 +174,12 @@ public:
     assert(0 <= l && l <= r && r <= n);
     if (l == r) return AM::e();
     return prod_impl(l, r, 0, AM::id());
+  }
+  template <class L, class R>
+  S prod_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? AM::e() : prod(a, b);
   }
 
   // 全体の積を返す
@@ -201,6 +211,13 @@ public:
     };
     if (l < r) dfs(dfs, 0, AM::id());
     return x;
+  }
+  template <class X, class L, class R, class G>
+  X prod_apply_relaxed(L l, R r, X x, G &&apply) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a == b) return x;
+    return prod_apply<X>(a, b, std::forward<X>(x), apply);
   }
 
   // 保持している区間を (左端, 右端, 一点の値) の順で返す

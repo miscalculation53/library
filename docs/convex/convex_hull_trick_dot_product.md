@@ -17,9 +17,9 @@ $$
 
 `min_query_monotone`, `max_query_monotone` は、$x/y$ が広義単調なクエリ列を内部 CHT の `query_monotone` へ委譲する。$y$ の符号が変わってもよい。
 
-`T` は係数 $a,b$ とクエリ座標 $x,y$ の型で、必ず指定する。`U` は内積の計算と返り値の型で、既定値は `larger_int_t<T>` である。例えば `T = ll` なら `U = i128` になる。内積の中間計算も `ll` に収まる場合は `ConvexHullTrickDotProduct<ll, ll>` と指定できる。型引数の順序は `T, U, inftyU` である。
+`T` は係数 $a,b$ とクエリ座標 $x,y$ の型で、必ず指定する。`U` は内積の計算と返り値の型で、既定値は `larger_int_t<T>` である。例えば `T = ll` なら `U = i128` になる。内積の中間計算も `ll` に収まる場合は `ConvexHullTrickDotProduct<ll, ll>` と指定できる。型引数の順序は `T, U` である。
 
-空の問い合わせは `nullopt` を返す。型引数 `inftyU` は既存の型指定との互換性のため保持する。
+空の問い合わせは `nullopt` を返す。
 
 内部CHTの `query` または `query_monotone` が返す `(値, 直線)` の直線を使い、内積を `U(a) * U(x) + U(b) * U(y)` で計算する。内部でも $a(x/y)+b$ を `Rational<U>` で評価するため、分子・分母の中間計算や符号反転も含め、`U` に十分な余裕を持って収まることを仮定する。
 
@@ -70,11 +70,7 @@ cht.reset_monotone_query();
 ### ConvexHullTrickDotProduct
 
 ```cpp
-template <
-  class T,
-  class U = larger_int_t<T>,
-  auto inftyU = nullptr
->
+template <class T, class U = larger_int_t<T>>
 struct ConvexHullTrickDotProduct
 ```
 
@@ -198,11 +194,7 @@ void clear()
 ### ConvexHullTrickDotProductMonotoneSlope
 
 ```cpp
-template <
-  class T,
-  class U = larger_int_t<T>,
-  auto inftyU = nullptr
->
+template <class T, class U = larger_int_t<T>>
 struct ConvexHullTrickDotProductMonotoneSlope
 ```
 

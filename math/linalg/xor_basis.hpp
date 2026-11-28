@@ -81,7 +81,7 @@ struct XorBasisVector<DynamicBitset>
 };
 } // namespace internal
 
-template <class V = ull, bool Track = false, class Tag = int>
+template <class V = ull, bool Restore = false, class Tag = int>
 class XorBasis
 {
   template <class, bool, class> friend class XorBasis;
@@ -96,7 +96,7 @@ public:
   using TagType = Tag;
 
 private:
-  using StoredCoefficient = conditional_t<Track, Coefficient, monostate>;
+  using StoredCoefficient = conditional_t<Restore, Coefficient, monostate>;
   struct Row : TagData
   {
     int pivot;
@@ -106,11 +106,11 @@ private:
     auto dump_data() const
     {
       auto fields = make_tuple(_p_LIBRARY_CPP_DUMP_MEMBER(pivot), _p_LIBRARY_CPP_DUMP_MEMBER(value));
-      if constexpr (tagged && Track)
+      if constexpr (tagged && Restore)
         return tuple_cat(fields, make_tuple(_p_LIBRARY_CPP_DUMP_MEMBER(this->tag), _p_LIBRARY_CPP_DUMP_MEMBER(coefficient)));
       else if constexpr (tagged)
         return tuple_cat(fields, make_tuple(_p_LIBRARY_CPP_DUMP_MEMBER(this->tag)));
-      else if constexpr (Track)
+      else if constexpr (Restore)
         return tuple_cat(fields, make_tuple(_p_LIBRARY_CPP_DUMP_MEMBER(coefficient)));
       else return fields;
     }
@@ -119,6 +119,7 @@ private:
         : TagData(std::move(tag)), pivot(pivot), value(std::move(value)), coefficient(std::move(coefficient)) {}
   };
   int dimension_;
+  bool use_tags_ = false;
   vc<Row> rows_;
   vc<V> original_;
 
@@ -136,32 +137,33 @@ private:
     for (const auto &row : rows_) if (row.accepts(threshold) && Traits::test(value, row.pivot))
     {
       value ^= row.value;
-      if constexpr (Track) if (coefficient) Traits::coefficient_add(*coefficient, row.coefficient);
+      if constexpr (Restore) if (coefficient) Traits::coefficient_add(*coefficient, row.coefficient);
     }
     return value;
   }
 
-  optional<Coefficient> coordinates_impl(V value, const StoredTag *threshold) const
+  optional<Coefficient> restore_impl(V value, const StoredTag *threshold) const
   {
     Coefficient coefficient = Traits::coefficient_zero(rank());
     if (!Traits::empty(reduce_impl(std::move(value), threshold, &coefficient))) return nullopt;
     return coefficient;
   }
 
+  template <bool UseTags>
   bool insert_impl(const V &value, StoredTag tag)
   {
     assert(Traits::valid(value, dimension_));
-    if constexpr (!tagged) if (rank() == dimension_) return false;
+    if constexpr (!UseTags) if (rank() == dimension_) return false;
     V residual = value;
     StoredCoefficient coefficient;
-    if constexpr (Track)
+    if constexpr (Restore)
     {
       optional<Coefficient> c;
-      if constexpr (tagged)
+      if constexpr (UseTags)
       {
         bool may_swap = any_of(rows_.begin(), rows_.end(), [&](const Row &row) { return row.tag < tag; });
         if (!may_swap && rank() == dimension_) return false;
-        if (may_swap) c = coordinates_impl(value, nullptr);
+        if (may_swap) c = restore_impl(value, nullptr);
       }
       coefficient = c ? std::move(*c) : Traits::coefficient_unit(rank());
     }
@@ -171,14 +173,14 @@ private:
     {
       if (pivot < it->pivot) continue;
       if (pivot > it->pivot) break;
-      if constexpr (tagged) if (it->tag < tag)
+      if constexpr (UseTags) if (it->tag < tag)
       {
         swap(residual, it->value);
         swap(tag, it->tag);
-        if constexpr (Track) swap(coefficient, it->coefficient);
+        if constexpr (Restore) swap(coefficient, it->coefficient);
       }
       residual ^= it->value;
-      if constexpr (Track) Traits::coefficient_add(coefficient, it->coefficient);
+      if constexpr (Restore) Traits::coefficient_add(coefficient, it->coefficient);
       pivot = Traits::top(residual);
     }
     if (pivot == -1) return false;
@@ -187,11 +189,12 @@ private:
     return true;
   }
 
-  V max_xor_impl(V value, const StoredTag *threshold, int start = 0) const
+  template <bool Maximum>
+  V extreme_impl(V value, const StoredTag *threshold, int start = 0) const
   {
     assert(Traits::valid(value, dimension_));
     for (int i = start; i < rank(); i++)
-      if (rows_[i].accepts(threshold) && !Traits::test(value, rows_[i].pivot)) value ^= rows_[i].value;
+      if (rows_[i].accepts(threshold) && Traits::test(value, rows_[i].pivot) != Maximum) value ^= rows_[i].value;
     return value;
   }
 
@@ -227,8 +230,8 @@ private:
     return value;
   }
 
-  template <class Index>
-  Index order_of_key_impl(const V &key, V value, const StoredTag *threshold) const
+  template <class Index, bool Greater, bool Equal>
+  Index count_impl(const V &key, V value, const StoredTag *threshold) const
   {
     assert(Traits::valid(key, dimension_) && Traits::valid(value, dimension_));
     Index count = 0;
@@ -237,19 +240,24 @@ private:
     {
       if (Traits::top_xor(value, key) > row.pivot)
       {
-        if (value < key) add_power(count, remaining);
+        if (Greater ? key < value : value < key) add_power(count, remaining);
         return count;
       }
       --remaining;
       bool bit = Traits::test(key, row.pivot);
-      if (bit) add_power(count, remaining);
+      if (bit != Greater) add_power(count, remaining);
       if (Traits::test(value, row.pivot) != bit) value ^= row.value;
     }
-    if (value < key) add_power(count, 0);
+    if constexpr (Equal)
+    {
+      if (Greater ? !(value < key) : !(key < value)) add_power(count, 0);
+    }
+    else if (Greater ? key < value : value < key) add_power(count, 0);
     return count;
   }
 
-  optional<V> predecessor_impl(const V &key, V value, bool strict, const StoredTag *threshold) const
+  template <bool Greater>
+  optional<V> neighbor_impl(const V &key, V value, bool strict, const StoredTag *threshold) const
   {
     assert(Traits::valid(key, dimension_) && Traits::valid(value, dimension_));
     optional<V> backup;
@@ -261,22 +269,23 @@ private:
       if (!row.accepts(threshold)) continue;
       if (Traits::top_xor(value, key) > row.pivot)
       {
-        if (value < key) return max_xor_impl(std::move(value), threshold, i);
+        if (Greater ? key < value : value < key) return extreme_impl<!Greater>(std::move(value), threshold, i);
         blocked = true;
         break;
       }
       bool bit = Traits::test(key, row.pivot);
-      if (Traits::test(value, row.pivot)) value ^= row.value;
-      if (bit)
+      if (Traits::test(value, row.pivot) != Greater) value ^= row.value;
+      if (bit != Greater)
       {
         backup = value;
         resume = i + 1;
         value ^= row.value;
       }
     }
-    if (!blocked && (strict ? value < key : !(key < value))) return value;
+    if (!blocked && (strict ? (Greater ? key < value : value < key)
+                            : (Greater ? !(value < key) : !(key < value)))) return value;
     if (!backup) return nullopt;
-    return max_xor_impl(std::move(*backup), threshold, resume);
+    return extreme_impl<!Greater>(std::move(*backup), threshold, resume);
   }
 
 public:
@@ -295,23 +304,32 @@ public:
           else return Traits::default_dimension;
         }(), vectors) {}
 
-  CPP_DUMP_DEFINE_DATA(dimension_, rows_, original_);
+  CPP_DUMP_DEFINE_DATA(dimension_, use_tags_, rows_, original_);
 
   int dimension() const { return dimension_; }
   int rank() const { return int(rows_.size()); }
   const vc<V> &basis() const { return original_; }
-  void clear() { rows_.clear(), original_.clear(); }
-  bool insert(const V &value) { return insert_impl(value, StoredTag{}); }
+  void clear() { rows_.clear(), original_.clear(), use_tags_ = false; }
+  bool insert(const V &value)
+  {
+    if constexpr (tagged)
+    {
+      if constexpr (!is_trivially_default_constructible_v<StoredTag>) return insert(value, StoredTag{});
+      else if (use_tags_) return insert_impl<true>(value, StoredTag{});
+    }
+    return insert_impl<false>(value, StoredTag{});
+  }
   V reduce(V value) const { return reduce_impl(std::move(value), nullptr); }
   bool contains(const V &value) const { return Traits::empty(reduce(value)); }
 
-  template <bool Enabled = Track, enable_if_t<Enabled && Track, int> = 0>
-  optional<Coefficient> coordinates(V value) const { return coordinates_impl(std::move(value), nullptr); }
+  // value を basis() の XOR で作る係数のビット列を返す。作れなければ nullopt。Restore=true が必要。
+  template <bool Enabled = Restore, enable_if_t<Enabled && Restore, int> = 0>
+  optional<Coefficient> restore(V value) const { return restore_impl(std::move(value), nullptr); }
 
-  V min_xor(V affine) const { return reduce(std::move(affine)); }
-  V min_xor() const { return Traits::zero(dimension_); }
-  V max_xor(V affine) const { return max_xor_impl(std::move(affine), nullptr); }
-  V max_xor() const { return max_xor(Traits::zero(dimension_)); }
+  V min_element(V affine) const { return reduce(std::move(affine)); }
+  V min_element() const { return Traits::zero(dimension_); }
+  V max_element(V affine) const { return extreme_impl<true>(std::move(affine), nullptr); }
+  V max_element() const { return max_element(Traits::zero(dimension_)); }
 
   template <class Index = ull>
   Index span_size() const
@@ -327,28 +345,53 @@ public:
   template <class Index = ull>
   optional<V> kth(Index k) const { return kth(k, Traits::zero(dimension_)); }
   template <class Index = ull>
-  Index order_of_key(const V &key, V affine) const { return order_of_key_impl<Index>(key, std::move(affine), nullptr); }
+  Index lt_cnt(const V &key, V affine) const { return count_impl<Index, false, false>(key, std::move(affine), nullptr); }
   template <class Index = ull>
-  Index order_of_key(const V &key) const { return order_of_key<Index>(key, Traits::zero(dimension_)); }
-  optional<V> predecessor(const V &key, V affine) const { return predecessor_impl(key, std::move(affine), false, nullptr); }
-  optional<V> predecessor(const V &key) const { return predecessor(key, Traits::zero(dimension_)); }
-  optional<V> predecessor_strict(const V &key, V affine) const { return predecessor_impl(key, std::move(affine), true, nullptr); }
-  optional<V> predecessor_strict(const V &key) const { return predecessor_strict(key, Traits::zero(dimension_)); }
+  Index lt_cnt(const V &key) const { return lt_cnt<Index>(key, Traits::zero(dimension_)); }
+  template <class Index = ull>
+  Index leq_cnt(const V &key, V affine) const { return count_impl<Index, false, true>(key, std::move(affine), nullptr); }
+  template <class Index = ull>
+  Index leq_cnt(const V &key) const { return leq_cnt<Index>(key, Traits::zero(dimension_)); }
+  template <class Index = ull>
+  Index geq_cnt(const V &key, V affine) const { return count_impl<Index, true, true>(key, std::move(affine), nullptr); }
+  template <class Index = ull>
+  Index geq_cnt(const V &key) const { return geq_cnt<Index>(key, Traits::zero(dimension_)); }
+  template <class Index = ull>
+  Index gt_cnt(const V &key, V affine) const { return count_impl<Index, true, false>(key, std::move(affine), nullptr); }
+  template <class Index = ull>
+  Index gt_cnt(const V &key) const { return gt_cnt<Index>(key, Traits::zero(dimension_)); }
+  // affine と線形包の XOR で得られる集合のうち、key 以下の最大値を返す。なければ nullopt。
+  optional<V> leq_max(const V &key, V affine) const { return neighbor_impl<false>(key, std::move(affine), false, nullptr); }
+  optional<V> leq_max(const V &key) const { return leq_max(key, Traits::zero(dimension_)); }
+  // affine と線形包の XOR で得られる集合のうち、key 未満の最大値を返す。なければ nullopt。
+  optional<V> lt_max(const V &key, V affine) const { return neighbor_impl<false>(key, std::move(affine), true, nullptr); }
+  optional<V> lt_max(const V &key) const { return lt_max(key, Traits::zero(dimension_)); }
+  // affine と線形包の XOR で得られる集合のうち、key 以上の最小値を返す。なければ nullopt。
+  optional<V> geq_min(const V &key, V affine) const { return neighbor_impl<true>(key, std::move(affine), false, nullptr); }
+  optional<V> geq_min(const V &key) const { return geq_min(key, Traits::zero(dimension_)); }
+  // affine と線形包の XOR で得られる集合のうち、key 超過の最小値を返す。なければ nullopt。
+  optional<V> gt_min(const V &key, V affine) const { return neighbor_impl<true>(key, std::move(affine), true, nullptr); }
+  optional<V> gt_min(const V &key) const { return gt_min(key, Traits::zero(dimension_)); }
 
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
-  bool insert(const V &value, StoredTag tag) { return insert_impl(value, std::move(tag)); }
+  bool insert(const V &value, StoredTag tag)
+  {
+    use_tags_ = true;
+    return insert_impl<true>(value, std::move(tag));
+  }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
   int rank(const StoredTag &threshold) const { return rank_impl(&threshold); }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
   V reduce(V value, const StoredTag &threshold) const { return reduce_impl(std::move(value), &threshold); }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
   bool contains(const V &value, const StoredTag &threshold) const { return Traits::empty(reduce(value, threshold)); }
-  template <bool Enabled = Track && tagged, enable_if_t<Enabled && Track && tagged, int> = 0>
-  optional<Coefficient> coordinates(V value, const StoredTag &threshold) const { return coordinates_impl(std::move(value), &threshold); }
+  // tag >= threshold の線形包への所属を判定し、basis() に対する係数を返す。作れなければ nullopt。
+  template <bool Enabled = Restore && tagged, enable_if_t<Enabled && Restore && tagged, int> = 0>
+  optional<Coefficient> restore(V value, const StoredTag &threshold) const { return restore_impl(std::move(value), &threshold); }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
-  V min_xor(V value, const StoredTag &threshold) const { return reduce(std::move(value), threshold); }
+  V min_element(V value, const StoredTag &threshold) const { return reduce(std::move(value), threshold); }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
-  V max_xor(V value, const StoredTag &threshold) const { return max_xor_impl(std::move(value), &threshold); }
+  V max_element(V value, const StoredTag &threshold) const { return extreme_impl<true>(std::move(value), &threshold); }
   template <class Index = ull, bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
   Index span_size(const StoredTag &threshold) const
   {
@@ -361,31 +404,49 @@ public:
   template <class Index = ull, bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
   optional<V> kth(Index k, V affine, const StoredTag &threshold) const { return kth_impl(k, std::move(affine), &threshold); }
   template <class Index = ull, bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
-  Index order_of_key(const V &key, V affine, const StoredTag &threshold) const { return order_of_key_impl<Index>(key, std::move(affine), &threshold); }
+  Index lt_cnt(const V &key, V affine, const StoredTag &threshold) const { return count_impl<Index, false, false>(key, std::move(affine), &threshold); }
+  template <class Index = ull, bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
+  Index leq_cnt(const V &key, V affine, const StoredTag &threshold) const { return count_impl<Index, false, true>(key, std::move(affine), &threshold); }
+  template <class Index = ull, bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
+  Index geq_cnt(const V &key, V affine, const StoredTag &threshold) const { return count_impl<Index, true, true>(key, std::move(affine), &threshold); }
+  template <class Index = ull, bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
+  Index gt_cnt(const V &key, V affine, const StoredTag &threshold) const { return count_impl<Index, true, false>(key, std::move(affine), &threshold); }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
-  optional<V> predecessor(const V &key, V affine, const StoredTag &threshold) const { return predecessor_impl(key, std::move(affine), false, &threshold); }
+  optional<V> leq_max(const V &key, V affine, const StoredTag &threshold) const { return neighbor_impl<false>(key, std::move(affine), false, &threshold); }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
-  optional<V> predecessor_strict(const V &key, V affine, const StoredTag &threshold) const { return predecessor_impl(key, std::move(affine), true, &threshold); }
+  optional<V> lt_max(const V &key, V affine, const StoredTag &threshold) const { return neighbor_impl<false>(key, std::move(affine), true, &threshold); }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
-  XorBasis<V, Track, void> basis(const StoredTag &threshold) const
+  optional<V> geq_min(const V &key, V affine, const StoredTag &threshold) const { return neighbor_impl<true>(key, std::move(affine), false, &threshold); }
+  template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
+  optional<V> gt_min(const V &key, V affine, const StoredTag &threshold) const { return neighbor_impl<true>(key, std::move(affine), true, &threshold); }
+  template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
+  XorBasis<V, Restore, void> basis(const StoredTag &threshold) const
   {
-    XorBasis<V, Track, void> result(dimension_);
+    XorBasis<V, Restore, void> result(dimension_);
     for (const auto &row : rows_) if (row.accepts(&threshold)) result.insert(row.value);
     return result;
   }
 
-  template <bool OtherTrack>
-  void merge(const XorBasis<V, OtherTrack, Tag> &other)
+  template <bool OtherRestore>
+  void merge(const XorBasis<V, OtherRestore, Tag> &other)
   {
     assert(dimension_ == other.dimension());
-    if constexpr (Track == OtherTrack) if (this == &other) return;
+    if constexpr (Restore == OtherRestore) if (this == &other) return;
     if constexpr (tagged)
-      for (const auto &row : other.rows_) insert(row.value, row.tag);
+      for (const auto &row : other.rows_)
+      {
+        if constexpr (is_default_constructible_v<StoredTag>)
+        {
+          if (other.use_tags_) insert(row.value, row.tag);
+          else insert(row.value);
+        }
+        else insert(row.value, row.tag);
+      }
     else for (const auto &value : other.basis()) insert(value);
   }
 
-  template <bool OtherTrack>
-  XorBasis intersection(const XorBasis<V, OtherTrack, Tag> &other) const
+  template <bool OtherRestore>
+  XorBasis intersection(const XorBasis<V, OtherRestore, Tag> &other) const
   {
     assert(dimension_ == other.dimension());
     XorBasis<V, true, void> work(dimension_);
@@ -405,7 +466,7 @@ public:
     bool seen[2]{};
     for (const auto &entry : entries)
     {
-      auto coefficient = seen[!entry.left] ? work.coordinates(*entry.value) : nullopt;
+      auto coefficient = seen[!entry.left] ? work.restore(*entry.value) : nullopt;
       seen[entry.left] = true;
       if (!coefficient) work.insert(*entry.value), left.push_back(entry.left);
       else
@@ -420,13 +481,13 @@ public:
     return result;
   }
 
-  template <bool OtherTrack>
-  XorBasis operator|(const XorBasis<V, OtherTrack, Tag> &other) const
+  template <bool OtherRestore>
+  XorBasis operator|(const XorBasis<V, OtherRestore, Tag> &other) const
   {
     auto result = *this;
     result.merge(other);
     return result;
   }
-  template <bool OtherTrack>
-  XorBasis operator&(const XorBasis<V, OtherTrack, Tag> &other) const { return intersection(other); }
+  template <bool OtherRestore>
+  XorBasis operator&(const XorBasis<V, OtherRestore, Tag> &other) const { return intersection(other); }
 };

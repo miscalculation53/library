@@ -115,8 +115,8 @@ int main()
   assert(single.jump(0, 0, 0) == 0 && !single.jump(0, 0, 1));
   Trie<2> trie;
   assert(!trie.parent<unsigned>(0) && !trie.child<unsigned>(0, 0));
-  assert(trie.insert_last(vc<int>{}) == 0);
-  int v = trie.insert_last(vc<int>{0});
+  assert(trie.ensure_node(vc<int>{}) == 0);
+  int v = trie.ensure_node(vc<int>{0});
   assert(trie.parent<unsigned>(v) == 0 && trie.child<unsigned>(0, 0) == unsigned(v));
   AhoCorasick<2> aho(vvc<int>{{}, {0}});
   assert(!aho.failure<unsigned>(0) && aho.failure<unsigned>(1) == 0);

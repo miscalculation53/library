@@ -44,24 +44,29 @@ vc<mint> lagrange_basis(const vc<I> &a, mint x)
   return res;
 }
 
-template <class mint, class P>
-bool internal_is_primitive_root(ll x, ll p, const vc<PrimePower<P>> &fac)
+template <class mint, class F, enable_if_t<FactorizationRange<F>, int> = 0>
+bool internal_is_primitive_root(ll x, ll p, const F &fac)
 {
-  const int k = fac.size();
+  const int k = internal::factorization_size(fac);
   mint::set_mod(p);
   vc<ll> a(k);
-  repi(i, k) a[i] = fac[i].pe;
+  int i = 0;
+  internal::for_each_prime_power(fac, [&](const auto &pp) { a[i++] = pp.pe; });
   auto b = lagrange_basis(a, mint(x));
-  repi(i, k)
+  i = 0;
+  auto it = internal::factorization_begin(fac);
+  const auto last = internal::factorization_end(fac);
+  for (; it != last; ++it)
   {
-    if (b[i].pow(fac[i].pe / fac[i].p) == 1)
+    const auto &pp = *it;
+    if (b[i++].pow(pp.pe / pp.p) == 1)
       return false;
   }
   return true;
 }
 
-template <class mint, class P>
-ll internal_primitive_root(ll p, const vc<PrimePower<P>> &fac)
+template <class mint, class F, enable_if_t<FactorizationRange<F>, int> = 0>
+ll internal_primitive_root(ll p, const F &fac)
 {
   if (p == 2)
     return 1;
@@ -72,8 +77,8 @@ ll internal_primitive_root(ll p, const vc<PrimePower<P>> &fac)
       return g;
   }
 }
-template <class mint, class P>
-ll internal_primitive_root_min(ll p, const vc<PrimePower<P>> &fac)
+template <class mint, class F, enable_if_t<FactorizationRange<F>, int> = 0>
+ll internal_primitive_root_min(ll p, const F &fac)
 {
   if (p == 2)
     return 1;
@@ -85,26 +90,28 @@ ll internal_primitive_root_min(ll p, const vc<PrimePower<P>> &fac)
   assert(false);
 }
 
-template <class mint, class P>
-ll internal_order_mod(ll x, ll m, const vc<PrimePower<P>> &fac)
+template <class mint, class F, enable_if_t<FactorizationRange<F>, int> = 0>
+ll internal_order_mod(ll x, ll m, const F &fac)
 {
-  const int k = fac.size();
+  const int k = internal::factorization_size(fac);
   mint::set_mod(m);
   vc<ll> a(k);
-  repi(i, k) a[i] = fac[i].pe;
+  int i = 0;
+  internal::for_each_prime_power(fac, [&](const auto &pp) { a[i++] = pp.pe; });
   auto b = internal::lagrange_basis(a, mint(x));
   ll res = 1;
-  repi(i, k)
+  i = 0;
+  internal::for_each_prime_power(fac, [&](const auto &pp)
   {
-    mint tmp = b[i];
-    repi(j, fac[i].e + 1)
+    mint tmp = b[i++];
+    repi(j, pp.e + 1)
     {
       if (tmp == 1)
         break;
-      tmp = tmp.pow(fac[i].p);
-      res *= fac[i].p;
+      tmp = tmp.pow(pp.p);
+      res *= pp.p;
     }
-  }
+  });
   return res;
 }
 
@@ -114,8 +121,8 @@ ll internal_order_mod(ll x, ll m, const vc<PrimePower<P>> &fac)
 // mod m での x の位数
 // fac にはオイラー関数 φ(m) かカーマイケル関数 λ(m) の素因数分解を渡す (素数なら p-1)
 // O( log(m) loglog(m) )
-template <class P>
-ll order_mod(ll x, ll m, const vc<PrimePower<P>> &fac)
+template <class F, enable_if_t<FactorizationRange<F>, int> = 0>
+ll order_mod(ll x, ll m, const F &fac)
 {
   assert(m >= 2);
   assert(gcd(x, m) == 1);
@@ -139,8 +146,8 @@ ll order_mod(ll x, ll m, const vc<PrimePower<P>> &fac)
 // p (素数) の原始根
 // fac には p-1 の素因数分解を渡す
 // O( log(p) loglog(p)^2 )
-template <class P>
-ll primitive_root(ll p, const vc<PrimePower<P>> &fac)
+template <class F, enable_if_t<FactorizationRange<F>, int> = 0>
+ll primitive_root(ll p, const F &fac)
 {
   if (p <= INT_MAX)
   {
@@ -157,8 +164,8 @@ ll primitive_root(ll p, const vc<PrimePower<P>> &fac)
 // p (素数) の最小の原始根
 // fac には p-1 の素因数分解を渡す
 // O( log(p) loglog(p)^2 )
-template <class P>
-ll primitive_root_min(ll p, const vc<PrimePower<P>> &fac)
+template <class F, enable_if_t<FactorizationRange<F>, int> = 0>
+ll primitive_root_min(ll p, const F &fac)
 {
   if (p <= INT_MAX)
   {
@@ -171,3 +178,15 @@ ll primitive_root_min(ll p, const vc<PrimePower<P>> &fac)
     return internal::internal_primitive_root_min<mint>(p, fac);
   }
 }
+
+template <class P>
+ll order_mod(ll x, ll m, const vc<PrimePower<P>> &fac)
+{ return order_mod<vc<PrimePower<P>>>(x, m, fac); }
+
+template <class P>
+ll primitive_root(ll p, const vc<PrimePower<P>> &fac)
+{ return primitive_root<vc<PrimePower<P>>>(p, fac); }
+
+template <class P>
+ll primitive_root_min(ll p, const vc<PrimePower<P>> &fac)
+{ return primitive_root_min<vc<PrimePower<P>>>(p, fac); }

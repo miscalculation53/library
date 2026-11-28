@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../template/template_all_but_modint.hpp"
+#include "../graph/internal_leaf_pruning.hpp"
 
 /**
  * @brief 木のオイラーツアー
@@ -83,8 +84,7 @@ public:
       int v = i;
       while (v != rt && deg[v] == 0)
       {
-        int p = par[v];
-        deg[p]--, deg[v]--;
+        int p = internal::remove_leaf<false>(v, deg, par);
         siz[p] += siz[v];
         v = p;
       }
@@ -100,19 +100,14 @@ public:
     assert(0 <= rt && rt < n);
 
     vc<int> deg(n), par(n), siz(n, 1);
-    fec([ u, v ] : es)
-    {
-      deg[u]++, deg[v]++;
-      par[u] ^= v, par[v] ^= u;
-    }
+    internal::build_leaf_pruning(es, deg, par);
     deg[rt] = 0;
     repi(i, n)
     {
       int v = i;
       while (deg[v] == 1)
       {
-        int p = par[v];
-        deg[p]--, deg[v]--, par[p] ^= v;
+        int p = internal::remove_leaf<true>(v, deg, par);
         siz[p] += siz[v];
         v = p;
       }

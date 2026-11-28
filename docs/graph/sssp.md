@@ -131,7 +131,7 @@ template <class Starts>
 vc<Dist> dijkstra_fibonacci(const Starts& starts, int t = -1);
 ```
 
-[FibonacciHeap](../ds/fibonacci_heap.md) の `decrease_key` を使って最短路を求める。戻り値・打切り・親辺の記録は `dijkstra` と同じ。`solve` からは従来の方式を選び、この方式は明示的に指定する。
+[FibonacciHeap](../ds/fibonacci_heap.md) の `decrease_key` を使って最短路を求める。戻り値・打切り・親辺の記録は `dijkstra` と同じ。
 
 ##### 制約
 

@@ -40,7 +40,7 @@ struct ConvexHullTrickSegment
 // T: ax + b の a, x, b の型
 // U: ax + b の型
 template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+          auto inftyT = nullptr>
 struct ConvexHullTrick
 {
   static_assert(!is_integral_ext<T> || is_signed_ext<T>);
@@ -206,7 +206,7 @@ public:
 // T: ax + b の a, x, b の型
 // U: ax + b の型
 template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+          auto inftyT = nullptr>
 struct ConvexHullTrickMonotoneSlope
 {
   static_assert(!is_integral_ext<T> || is_signed_ext<T>);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 #include "../../algebra/monoid_power.hpp"
 
@@ -248,6 +250,12 @@ public:
     if (l == r) return;
     array<optional<Entry>, 2> cuts;
     apply_impl(l, r, f, 0, n, 0, cuts);
+  }
+  template <class L, class R>
+  void apply_relaxed(L l, R r, const F &f)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) apply(a, b, f);
   }
 
   vc<tuple<ll, ll, S>> content() const

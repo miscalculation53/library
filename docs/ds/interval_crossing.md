@@ -176,3 +176,18 @@ vc<int> content() const
 ##### 計算量
 
 - $O(n)$
+
+#### 制約を緩めた区間操作
+
+```cpp
+can_insert_relaxed(l, r)
+find_crossing_relaxed(l, r)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+逆転区間に対して `find_crossing_relaxed` は `nullopt`、`can_insert_relaxed` は `true` を返す。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

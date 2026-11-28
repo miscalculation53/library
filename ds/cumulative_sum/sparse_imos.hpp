@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../algo/stable_argsort.hpp"
 #include "../../algebra/algebra_basic_ops.hpp"
 #include "../internal_dump_content.hpp"
@@ -36,6 +38,12 @@ public:
     if (l == r) return;
     changes.eb(l, v);
     if (r != n) changes.eb(r, G::inv(v));
+  }
+  template <class L, class R>
+  void add_relaxed(L l, R r, const S &v)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) add(a, b, v);
   }
 
   // 各区間を (左端, 右端, 一点の値) の順で返す

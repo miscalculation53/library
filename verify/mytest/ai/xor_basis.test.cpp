@@ -6,8 +6,8 @@
 
 namespace
 {
-template <class T, class = void> struct has_coordinates : false_type {};
-template <class T> struct has_coordinates<T, void_t<decltype(declval<T>().coordinates(declval<typename T::Value>()))>> : true_type {};
+template <class T, class = void> struct has_restore : false_type {};
+template <class T> struct has_restore<T, void_t<decltype(declval<T>().restore(declval<typename T::Value>()))>> : true_type {};
 
 template <class V>
 V vector_of(int dimension, ull value)
@@ -25,8 +25,8 @@ template <class V, class Tag = int>
 void random_small(int cases)
 {
   using Traits = internal::XorBasisVector<V>;
-  static_assert(has_coordinates<XorBasis<V, true, Tag>>::value);
-  static_assert(!has_coordinates<XorBasis<V, false, Tag>>::value);
+  static_assert(has_restore<XorBasis<V, true, Tag>>::value);
+  static_assert(!has_restore<XorBasis<V, false, Tag>>::value);
   mt19937_64 rng(2026110202ULL + sizeof(V));
   for (int trial = 0; trial < cases; trial++)
   {
@@ -52,7 +52,7 @@ void random_small(int cases)
       assert(basis.template span_size<ull>() == span.size());
     }
     vc<V> ordered(span.begin(), span.end());
-    assert(basis.min_xor() == ordered.front() && basis.max_xor() == ordered.back());
+    assert(basis.min_element() == ordered.front() && basis.max_element() == ordered.back());
     for (int k = 0; k < int(ordered.size()); k++) assert(basis.kth(k) == optional<V>(ordered[k]));
     assert(!basis.kth(-1));
     assert(!basis.kth(ull(ordered.size())));
@@ -60,7 +60,7 @@ void random_small(int cases)
     {
       V value = vector_of<V>(d, q);
       assert(basis.contains(value) == bool(span.count(value)));
-      auto c = basis.coordinates(value);
+      auto c = basis.restore(value);
       assert(bool(c) == bool(span.count(value)));
       if (c)
       {
@@ -72,28 +72,38 @@ void random_small(int cases)
       }
       assert(basis.reduce(basis.reduce(value)) == basis.reduce(value));
       int position = lower_bound(ordered.begin(), ordered.end(), value) - ordered.begin();
-      assert(basis.template order_of_key<ull>(value) == ull(position));
+      assert(basis.template lt_cnt<ull>(value) == ull(position));
       auto le = upper_bound(ordered.begin(), ordered.end(), value);
+      assert(basis.template leq_cnt<ull>(value) == ull(le - ordered.begin()));
+      assert(basis.template geq_cnt<ull>(value) == ull(ordered.size() - position));
+      assert(basis.template gt_cnt<ull>(value) == ull(ordered.end() - le));
       optional<V> expected_le = le == ordered.begin() ? nullopt : optional<V>(*prev(le));
       optional<V> expected_lt = position == 0 ? nullopt : optional<V>(ordered[position - 1]);
-      assert(basis.predecessor(value) == expected_le);
-      assert(basis.predecessor_strict(value) == expected_lt);
+      assert(basis.leq_max(value) == expected_le);
+      assert(basis.lt_max(value) == expected_lt);
+      assert(basis.geq_min(value) == (position == int(ordered.size()) ? nullopt : optional<V>(ordered[position])));
+      assert(basis.gt_min(value) == (le == ordered.end() ? nullopt : optional<V>(*le)));
     }
     V affine = vector_of<V>(d, rng() % (1 << d));
     vc<V> affine_span;
     for (const auto &value : span) affine_span.push_back(value ^ affine);
     sort(affine_span.begin(), affine_span.end());
-    assert(basis.min_xor(affine) == affine_span.front());
-    assert(basis.max_xor(affine) == affine_span.back());
+    assert(basis.min_element(affine) == affine_span.front());
+    assert(basis.max_element(affine) == affine_span.back());
     for (int k = 0; k < int(ordered.size()); k++) assert(basis.kth(k, affine) == optional<V>(affine_span[k]));
     for (int q = 0; q < (1 << d); q++)
     {
       V value = vector_of<V>(d, q);
       auto at = lower_bound(affine_span.begin(), affine_span.end(), value);
       auto after = upper_bound(affine_span.begin(), affine_span.end(), value);
-      assert(basis.template order_of_key<ull>(value, affine) == ull(at - affine_span.begin()));
-      assert(basis.predecessor(value, affine) == (after == affine_span.begin() ? nullopt : optional<V>(*prev(after))));
-      assert(basis.predecessor_strict(value, affine) == (at == affine_span.begin() ? nullopt : optional<V>(*prev(at))));
+      assert(basis.template lt_cnt<ull>(value, affine) == ull(at - affine_span.begin()));
+      assert(basis.template leq_cnt<ull>(value, affine) == ull(after - affine_span.begin()));
+      assert(basis.template geq_cnt<ull>(value, affine) == ull(affine_span.end() - at));
+      assert(basis.template gt_cnt<ull>(value, affine) == ull(affine_span.end() - after));
+      assert(basis.leq_max(value, affine) == (after == affine_span.begin() ? nullopt : optional<V>(*prev(after))));
+      assert(basis.lt_max(value, affine) == (at == affine_span.begin() ? nullopt : optional<V>(*prev(at))));
+      assert(basis.geq_min(value, affine) == (at == affine_span.end() ? nullopt : optional<V>(*at)));
+      assert(basis.gt_min(value, affine) == (after == affine_span.end() ? nullopt : optional<V>(*after)));
     }
     auto common = basis & other, united = basis | other;
     assert(common.rank() + united.rank() == basis.rank() + other.rank());
@@ -105,7 +115,7 @@ void random_small(int cases)
     assert(moved.basis() == accepted);
     basis.clear();
     assert(basis.dimension() == d && basis.rank() == 0);
-    auto zero = basis.coordinates(vector_of<V>(d, 0));
+    auto zero = basis.restore(vector_of<V>(d, 0));
     assert(zero && Traits::empty(*zero));
   }
 }
@@ -116,13 +126,24 @@ void wide_cases()
   XorBasis<u128, true, Tag> wide;
   for (int i = 127; i >= 0; i--) assert(wide.insert(u128(1) << i));
   const u128 all = ~u128(0);
-  assert(wide.rank() == 128 && wide.max_xor() == all);
+  assert(wide.rank() == 128 && wide.max_element() == all);
   assert(wide.kth(all) == optional<u128>(all));
   assert(wide.kth(ull(-1)) == optional<u128>(u128(ull(-1))));
-  assert(wide.template order_of_key<u128>(all) == all);
-  assert(wide.predecessor(all) == optional<u128>(all));
-  assert(!wide.predecessor_strict(u128(0)));
-  assert(wide.coordinates(u128(1)) == optional<u128>(u128(1) << 127));
+  assert(wide.template lt_cnt<u128>(all) == all);
+  assert(wide.leq_max(all) == optional<u128>(all));
+  assert(!wide.lt_max(u128(0)));
+  assert(wide.lt_max(all) == optional<u128>(all - 1));
+  assert(wide.geq_min(all) == optional<u128>(all));
+  assert(wide.geq_min(u128(0)) == optional<u128>(u128(0)));
+  assert(!wide.gt_min(all));
+  assert(wide.gt_min(u128(0)) == optional<u128>(u128(1)));
+  assert(wide.template leq_cnt<u128>(all - 1) == all);
+  assert(wide.template geq_cnt<u128>(u128(1)) == all);
+  assert(wide.template gt_cnt<u128>(u128(0)) == all);
+  assert(wide.template leq_cnt<u128>(u128(0)) == 1);
+  assert(wide.template geq_cnt<u128>(all) == 1);
+  assert(wide.template gt_cnt<u128>(all) == 0);
+  assert(wide.restore(u128(1)) == optional<u128>(u128(1) << 127));
   assert(!wide.insert(all));
 
   constexpr int d = 155, r = 140;
@@ -136,22 +157,30 @@ void wide_cases()
   DynamicBitset low(d), high(d), maximum(d);
   low.set_range(0, 128), high.set(150), maximum.set_range(0, r);
   assert(dynamic.kth(all) == optional<DynamicBitset>(low));
-  assert(dynamic.template order_of_key<u128>(low) == all);
-  assert(dynamic.predecessor(high) == optional<DynamicBitset>(maximum));
-  assert(dynamic.max_xor() == maximum);
-  auto coordinate = dynamic.coordinates(maximum);
+  assert(dynamic.template lt_cnt<u128>(low) == all);
+  assert(dynamic.leq_max(high) == optional<DynamicBitset>(maximum));
+  assert(!dynamic.geq_min(high));
+  assert(!dynamic.gt_min(maximum));
+  assert(dynamic.geq_min(maximum) == optional<DynamicBitset>(maximum));
+  assert(dynamic.template geq_cnt<u128>(maximum) == 1);
+  assert(dynamic.template gt_cnt<u128>(maximum) == 0);
+  assert(dynamic.max_element() == maximum);
+  auto coordinate = dynamic.restore(maximum);
   assert(coordinate && coordinate->size() == r && coordinate->all());
   assert(!dynamic.contains(high));
   assert(dynamic.reduce(high) == high);
   DynamicBitset unit(d);
   unit.set(139);
-  auto c = dynamic.coordinates(unit);
+  auto c = dynamic.restore(unit);
   assert(c && c->size() == r && c->count() == 1 && c->test(139));
   XorBasis<DynamicBitset, true, Tag> empty(0);
   auto kth_zero = empty.kth(0);
   assert(kth_zero && kth_zero->size() == 0);
-  assert(empty.span_size() == 1 && empty.order_of_key(DynamicBitset(0)) == 0);
-  assert(empty.predecessor(DynamicBitset(0)) && !empty.predecessor_strict(DynamicBitset(0)));
+  assert(empty.span_size() == 1 && empty.lt_cnt(DynamicBitset(0)) == 0);
+  assert(empty.leq_max(DynamicBitset(0)) && !empty.lt_max(DynamicBitset(0)));
+  assert(empty.geq_min(DynamicBitset(0)) && !empty.gt_min(DynamicBitset(0)));
+  assert(empty.leq_cnt(DynamicBitset(0)) == 1 && empty.geq_cnt(DynamicBitset(0)) == 1);
+  assert(empty.gt_cnt(DynamicBitset(0)) == 0);
   auto self = dynamic & dynamic;
   assert(self.rank() == r);
   for (const auto &v : dynamic.basis()) assert(self.contains(v));

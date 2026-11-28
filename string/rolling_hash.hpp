@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../utils/relaxed_range.hpp"
+
 #include "../template/template_all_but_modint.hpp"
 
 #include "../math/modint/modint.hpp"
@@ -309,6 +311,8 @@ private:
   }
 
 public:
+  friend auto safe_hash_key(const Derived &x) { return x.hash(); }
+
   auto content() const
   {
     using T = remove_cv_t<typename Derived::element_type>;
@@ -318,6 +322,27 @@ public:
     for (ll i = 0; i < self().size(); i++) res.push_back(self().get(i));
     return res;
   }
+
+  template <class L, class R>
+  auto hash_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, self().size());
+    return self().hash(a, b);
+  }
+  template <class L, class R>
+  auto hash_value_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, self().size());
+    return self().hash_value(a, b);
+  }
+  template <class L, class R>
+  RollingHashRange<Derived> substr_relaxed(L l, R r) const &;
+  template <class L = ll>
+  RollingHashRange<Derived> substr_relaxed(L l = 0) const &;
+  template <class L, class R>
+  RollingHashRange<Derived> substr_relaxed(L, R) const && = delete;
+  template <class L = ll>
+  RollingHashRange<Derived> substr_relaxed(L = 0) const && = delete;
 
   RollingHashRange<Derived> substr(ll l, ll r) const &;
   RollingHashRange<Derived> substr(ll l = 0) const &;
@@ -459,6 +484,20 @@ template <class Derived>
 RollingHashRange<Derived> RollingHashSequenceOps<Derived>::substr(ll l) const &
 {
   return {self(), l, self().size()};
+}
+template <class Derived>
+template <class L, class R>
+RollingHashRange<Derived> RollingHashSequenceOps<Derived>::substr_relaxed(L l, R r) const &
+{
+  auto [a, b] = relaxed_range(l, r, self().size());
+  return {self(), a, b};
+}
+
+template <class Derived>
+template <class L>
+RollingHashRange<Derived> RollingHashSequenceOps<Derived>::substr_relaxed(L l) const &
+{
+  return substr_relaxed(l, self().size());
 }
 
 template <class L, class R>

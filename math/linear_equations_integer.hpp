@@ -21,6 +21,8 @@ struct LinearEquationsIntegerResult
 
 // ax + by == c, dx + ey == f の整数解全体を返す
 // 解がなければ nullopt。値があるとき sol + Σ k_i basis[i] (k_i は整数) が全解
+// T: 返す特解 sol と基底 basis の各成分の型
+// U: 入力係数 a,b,c,d,e,f、行列式 ae - bd、解を構成する中間値の型
 template <class T = ll, class U = larger_int_t<T>,
           class A, class B, class C, class D, class E, class F>
 optional<LinearEquationsIntegerResult<T>>

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 /**
@@ -45,6 +47,12 @@ auto sqrt_decomposition_blocks(int n, int l, int r)
   assert(0 <= l && l <= r && r <= n);
   return internal::SqrtDecompositionBlocks<B>{n, l, r};
 }
+template <int B = 512, class L, class R>
+auto sqrt_decomposition_blocks_relaxed(int n, L l, R r)
+{
+  auto [a, b] = relaxed_range(l, r, n);
+  return sqrt_decomposition_blocks<B>(n, a, b);
+}
 
 // 各点と完全に含まれるブロックを独立に処理する場合の簡便版。
 template <int B = 512, class Point, class Block>
@@ -56,4 +64,10 @@ void sqrt_decomposition(int n, int l, int r, Point &&point, Block &&block)
     else
       for (int i = seg.l; i < seg.r; i++) point(i);
   }
+}
+template <int B = 512, class L, class R, class Point, class Block>
+void sqrt_decomposition_relaxed(int n, L l, R r, Point &&point, Block &&block)
+{
+  auto [a, b] = relaxed_range(l, r, n);
+  sqrt_decomposition<B>(n, a, b, point, block);
 }

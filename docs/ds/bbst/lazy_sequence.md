@@ -62,3 +62,23 @@ void apply(int l, int r, const F& f);
 ### 対応する問題
 
 - [Dynamic Sequence Range Affine Range Sum](https://judge.yosupo.jp/problem/dynamic_sequence_range_affine_range_sum)：挿入・削除・反転・区間アフィン変換・区間和。
+
+#### 制約を緩めた区間操作
+
+```cpp
+apply_relaxed(l, r, f)
+erase_relaxed(l, r)
+extract_relaxed(l, r)
+move_relaxed(l, r, k)
+prod_relaxed(l, r)
+reverse_relaxed(l, r)
+rotate_relaxed(l, m, r)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+`extract_relaxed` は空区間なら空の列を返す。`move_relaxed` の `k` は共通部分を取り除いた後の列上の有効な挿入位置とする。`rotate_relaxed` は中央の境界も正規化後の区間内へ切り詰める。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

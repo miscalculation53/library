@@ -10,6 +10,8 @@ HLD を含む根つき木クラス。親子関係、部分木、LCA、パスの�
 
 森林には [add_virtual_root](add_virtual_root.md) で仮想根を追加し、`RootedTree` として扱える。
 
+次数・隣接頂点番号の XOR の構築と葉の削除は [LeafPruning](../graph/leaf_pruning.md) と共通の内部処理を使う。
+
 [グラフ・木の可視化](../graph/visualize.md) の `dump_graph(tree)` で、親から子への辺をブラウザに表示できる。
 
 ## 使用例

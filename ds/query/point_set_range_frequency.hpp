@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../fenwick_tree/fenwick_tree_01.hpp"
@@ -39,6 +41,12 @@ public:
   {
     assert(0 <= l && l <= r && r <= n);
     qs.eb(Q(l, r, x));
+  }
+  template <class L, class R>
+  void range_frequency_relaxed(L l, R r, const T &x)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    range_frequency(a, b, x);
   }
 
   // クエリにまとめて答える

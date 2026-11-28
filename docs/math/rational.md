@@ -6,6 +6,8 @@
 
 `Rational<ll>` や `Rational<BigInteger<>>` など、`T` に大小比較がある場合は四則演算、等値比較、大小比較を利用できる。比較時の交差積には `larger_int_t<T>` を使う。ただし、四則演算の結果自体は `T` に格納するため、未約分の分子と分母が `T` の範囲に収まらなければならない。
 
+組み込み整数型の比較には [compare_fraction](compare_fraction.md) を使う。拡張型での交差積と、オーバーフロー時の連分数比較を組み合わせる。
+
 `larger_int_t<Rational<T>>` は `Rational<larger_int_t<T>>` になる。異なる分子・分母型の `Rational` へは明示的に変換できる。大きな積を計算する場合は、演算前に広い型へ変換する。
 
 大小比較がある型では `1/0`, `-1/0` をそれぞれ正負の無限大として扱う。分母が $0$ の値は分子を $1$ または $-1$ に正規化する。`Rational<T>::infty()` から正の無限大を取得できる。従来の `numeric_limits<Rational<T>>::infinity()` も同じ値を返す。
@@ -104,7 +106,7 @@ static Rational infty()
 using R = Rational<ll>;
 using W = Rational<i128>;
 auto inf = R::infty();
-ConvexHullTrick<R, W, less<>, R::infty, W::infty> cht;
+ConvexHullTrick<R, W, less<>, R::infty> cht;
 ```
 
 ##### 制約
@@ -250,6 +252,8 @@ bool operator==(const Rational& rhs) const
 bool operator!=(const Rational& rhs) const
 ```
 
+組み込み整数型の条件・計算量は [compare_fraction](compare_fraction.md) と同じ。その他の係数型には次の処理・制約・計算量を適用する。
+
 分母が等しければ分子を直接比較する。それ以外は両辺を `larger_int_t<T>` に変換してから交差積で値が等しいか判定する。`Rational<mint>` では `larger_int_t<mint> = mint` となるため、そのまま利用できる。
 
 ##### 制約
@@ -269,6 +273,8 @@ bool operator>(const Rational& rhs) const
 bool operator<=(const Rational& rhs) const
 bool operator>=(const Rational& rhs) const
 ```
+
+組み込み整数型の条件・計算量は [compare_fraction](compare_fraction.md) と同じ。その他の係数型には次の処理・制約・計算量を適用する。
 
 分母が等しければ分子を直接比較し、それ以外は交差積で大小を比較する。`T` が大小比較を持つ場合だけ利用できる。無限大は $-\infty < x < +\infty$ として比較する。
 

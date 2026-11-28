@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -75,6 +77,12 @@ public:
       }
     return s[ri][rj];
   }
+  template <class RI, class RJ>
+  S sum_relaxed(RI ri, RJ rj)
+  {
+    return sum_relaxed(0, ri, 0, rj);
+  }
+
   // [0, ri) × [0, rj) を確定し、[li, ri) × [lj, rj) の積を返す。
   // 空矩形は確定範囲を広げない。
   S sum(int li, int ri, int lj, int rj)
@@ -85,6 +93,13 @@ public:
       return G::e();
     sum(ri, rj);
     return G::op(G::op(s[ri][rj], s[li][lj]), G::inv(G::op(s[ri][lj], s[li][rj])));
+  }
+  template <class LI, class RI, class LJ, class RJ>
+  S sum_relaxed(LI li, RI ri, LJ lj, RJ rj)
+  {
+    auto [a, b] = relaxed_range(li, ri, n);
+    auto [c, d] = relaxed_range(lj, rj, m);
+    return a == b || c == d ? G::e() : sum(a, b, c, d);
   }
 
   vvc<S> content() const { return a; }

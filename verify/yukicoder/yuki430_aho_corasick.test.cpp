@@ -25,15 +25,12 @@ void init()
 
 void main2()
 {
-  STR(S_);
-  vl S = stov(S_, 'A');
+  STR(S);
   LL(M);
-  VEC(string, M, T_);
-  vvl T(M);
-  rep(i, M) T.at(i) = stov(T_.at(i), 'A');
-  AhoCorasick<26> aho(T);
+  VEC(string, M, T);
+  AhoCorasick<26, 'A'> aho(T);
   ll N = aho.trie.num_of_vertices();
-  rep(i, N) dump(i, vtos(aho.trie.to_string(i), 'A'));
+  rep(i, N) dump(i, aho.trie.to_string(i));
 
   vl cnt(N, 0);
   ll v = 0;
@@ -45,7 +42,7 @@ void main2()
   }
   dump(cnt | cp::index());
 
-  RootedTree G(N, GEN_VEC(N, i, aho.failure(i).value_or(-1)));
+  auto G = aho.failure_tree();
   fec(v : G.bottom_up_vertices())
   {
     if (auto p = G.parent(v))
@@ -57,7 +54,7 @@ void main2()
   {
     ll v = 0;
     fec(c : t) v = *aho.trie.child(v, c);
-    dump(vtos(t, 'A'), cnt.at(v));
+    dump(t, cnt.at(v));
     ans += cnt.at(v);
   }
   PRINT(ans);

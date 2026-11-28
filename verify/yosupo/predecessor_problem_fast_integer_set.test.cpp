@@ -18,10 +18,10 @@ void main2()
     else if (c == 2) PRINT(int(st.contains(k)));
     else if (c == 3)
     {
-      int next = st.next(k);
-      PRINT(next == N ? -1 : next);
+      int key = st.geq_min(k);
+      PRINT(key == N ? -1 : key);
     }
-    else PRINT(st.prev(k));
+    else PRINT(st.leq_max(k));
   }
 }
 void test() {}

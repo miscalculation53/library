@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "treap_base.hpp"
 #include "../internal_dump_content.hpp"
 
@@ -130,11 +132,23 @@ public:
     Base::set(tree.root, k, value);
   }
   S prod_by_order(int l, int r) const { check_range(l, r); return Base::prod(tree.root, l, r); }
+  template <class L, class R>
+  S prod_by_order_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, size());
+    return a == b ? A::e() : prod_by_order(a, b);
+  }
+
   S prod_by_key(const Key &lo, const Key &hi) const
   {
     auto [l, r] = key_range(lo, hi);
     return prod_by_order(l, r);
   }
+  S prod_by_key_relaxed(const Key &lo, const Key &hi) const
+  {
+    return cmp(lo, hi) ? prod_by_key(lo, hi) : A::e();
+  }
+
   S all_prod() const { return Node::prod(tree.root); }
   OrderedMapTreeImpl split_by_order(int k)
   {
@@ -158,12 +172,25 @@ public:
     check_range(l, r);
     Base::apply(tree.root, l, r, f);
   }
+  template <class L, class R, bool Enabled = Lazy, enable_if_t<Enabled && Lazy, int> = 0>
+  void apply_by_order_relaxed(L l, R r, const F &f)
+  {
+    auto [a, b] = relaxed_range(l, r, size());
+    if (a < b) apply_by_order(a, b, f);
+  }
+
   template <bool Enabled = Lazy, enable_if_t<Enabled && Lazy, int> = 0>
   void apply_by_key(const Key &lo, const Key &hi, const F &f)
   {
     auto [l, r] = key_range(lo, hi);
     apply_by_order(l, r, f);
   }
+  template <bool Enabled = Lazy, enable_if_t<Enabled && Lazy, int> = 0>
+  void apply_by_key_relaxed(const Key &lo, const Key &hi, const F &f)
+  {
+    if (cmp(lo, hi)) apply_by_key(lo, hi, f);
+  }
+
   template <class G>
   int max_right_ok(int l, const G &g) const { return tree.max_right_ok(l, g); }
   template <class G>

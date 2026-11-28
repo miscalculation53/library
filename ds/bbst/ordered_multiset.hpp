@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "treap_base.hpp"
 #include "../../algebra/trivial.hpp"
 #include "../../utils/identity.hpp"
@@ -115,10 +117,21 @@ public:
     assert(0 <= l && l <= r && r <= size());
     return Base::prod(tree.root, l, r);
   }
+  template <class L, class R>
+  S prod_by_order_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, size());
+    return a == b ? M::e() : prod_by_order(a, b);
+  }
+
   S prod_by_key(const T &lo, const T &hi) const
   {
     assert(!comp(hi, lo));
     return prod_by_order(order_of_key(lo), order_of_key(hi));
+  }
+  S prod_by_key_relaxed(const T &lo, const T &hi) const
+  {
+    return comp(lo, hi) ? prod_by_key(lo, hi) : M::e();
   }
 
   // g(prod_by_order(l, r)) が true となる最大の r を返す

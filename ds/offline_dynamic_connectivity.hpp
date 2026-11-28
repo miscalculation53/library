@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../utils/relaxed_range.hpp"
+
 #include "../template/template_all_but_modint.hpp"
 
 #include "flat_map.hpp"
@@ -126,6 +128,12 @@ public:
     assert(0 <= l && l <= r && r <= tmax);
     if (l < r)
       span_obj.eb(l, r, obj);
+  }
+  template <class L, class R>
+  void add_span_relaxed(L l, R r, const Obj &obj)
+  {
+    auto [a, b] = relaxed_range(l, r, tmax);
+    if (a < b) add_span(a, b, obj);
   }
 
   vc<tuple<int, int, Obj>> spans() const

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -91,6 +93,12 @@ public:
       if (r != n) fold(dat, br * B, r);
     }
     return G::op(G::op(s0, s1), G::op(s2, s3));
+  }
+  template <class L, class R>
+  S sum_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? G::e() : sum(a, b);
   }
 
   vc<S> content() const { return dat; }

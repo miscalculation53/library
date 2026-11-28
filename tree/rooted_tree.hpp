@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../template/template_all_but_modint.hpp"
+#include "../graph/internal_leaf_pruning.hpp"
 
 /**
  * @brief 根つき木クラス（HLD もする）
@@ -31,13 +32,12 @@ protected:
       int v = seed;
       while (pre[v] == leaf_degree)
       {
-        --pre[v];
-        const int p = link[v];
-        removed[count++] = v;
-        if constexpr (xor_edges) link[p] ^= v;
-        post[p] += post[v];
-        dep[p] = max(dep[p], post[v]);
-        --pre[p];
+        const int p = internal::remove_leaf<xor_edges>(v, pre, link, [&](int p)
+        {
+          removed[count++] = v;
+          post[p] += post[v];
+          dep[p] = max(dep[p], post[v]);
+        });
         v = p;
       }
     }
@@ -93,11 +93,7 @@ public:
   {
     assert(n >= 1 && SZ(es) == n - 1);
     assert(0 <= rt && rt < n);
-    for (const auto &[u, v] : es)
-    {
-      ++pre[u], ++pre[v];
-      link[u] ^= v, link[v] ^= u;
-    }
+    internal::build_leaf_pruning(es, pre, link);
     build<true>(rt);
   }
 

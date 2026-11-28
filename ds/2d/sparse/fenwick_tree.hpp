@@ -197,12 +197,21 @@ public:
     assert(ly <= ry);
     return sum_prefix(LB(xs, rx), ly, ry);
   }
+  S sum_relaxed(I rx, I ly, I ry) const
+  {
+    return ly < ry ? sum(rx, ly, ry) : M::e();
+  }
+
   // 領域 [lx, rx) × [ly, ry) の重み和を求める
   // M が群であることが必要
   S sum(I lx, I rx, I ly, I ry) const
   {
     assert(lx <= rx);
     return M::op(sum(rx, ly, ry), M::inv(sum(lx, ly, ry)));
+  }
+  S sum_relaxed(I lx, I rx, I ly, I ry) const
+  {
+    return lx < rx && ly < ry ? sum(lx, rx, ly, ry) : M::e();
   }
 
   vc<tuple<I, I, S>> content() const

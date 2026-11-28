@@ -6,8 +6,8 @@
 
 namespace
 {
-template <class T, class = void> struct has_coordinates : false_type {};
-template <class T> struct has_coordinates<T, void_t<decltype(declval<T>().coordinates(declval<vc<typename T::S>>()))>> : true_type {};
+template <class T, class = void> struct has_restore : false_type {};
+template <class T> struct has_restore<T, void_t<decltype(declval<T>().restore(declval<vc<typename T::S>>()))>> : true_type {};
 
 template <class F>
 int matrix_rank(int dimension, const vvc<typename F::S> &values)
@@ -22,7 +22,7 @@ template <class F, class Tag>
 void check_vector(const LinearBasis<F, true, Tag> &basis, const vc<typename F::S> &value)
 {
   using S = typename F::S;
-  auto coefficient = basis.coordinates(value);
+  auto coefficient = basis.restore(value);
   auto residual = basis.reduce(value);
   assert(basis.reduce(residual) == residual);
   assert(bool(coefficient) == basis.contains(value));
@@ -44,8 +44,8 @@ void random_cases()
 {
   using S = static_modint32<P>;
   using F = FieldAddSubMulDiv<S>;
-  static_assert(has_coordinates<LinearBasis<F, true, Tag>>::value);
-  static_assert(!has_coordinates<LinearBasis<F, false, Tag>>::value);
+  static_assert(has_restore<LinearBasis<F, true, Tag>>::value);
+  static_assert(!has_restore<LinearBasis<F, false, Tag>>::value);
   mt19937_64 rng(2026110200ULL + P);
   for (int trial = 0; trial < 100; trial++)
   {
@@ -82,7 +82,7 @@ void random_cases()
     assert(moved.basis() == tracked.basis());
     tracked.clear();
     assert(tracked.rank() == 0 && tracked.dimension() == d);
-    assert(tracked.coordinates(vc<S>(d, F::e0())) == optional<vc<S>>(vc<S>{}));
+    assert(tracked.restore(vc<S>(d, F::e0())) == optional<vc<S>>(vc<S>{}));
   }
 }
 

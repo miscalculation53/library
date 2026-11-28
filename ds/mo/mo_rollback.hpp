@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../csr.hpp"
@@ -19,7 +21,9 @@ template <class I, class AddL, class AddR, class Snapshot, class Rollback, class
 void mo_rollback(int n, const vc<pair<I, I>> &lrs, const AddL &add_l, const AddR &add_r, const Snapshot &snapshot, const Rollback &rollback, const Reset &reset, const Rem &rem)
 {
   fec([ l, r ] : lrs) { assert(0 <= l && l <= r && r <= n); }
-  cauto & [ ls, rs ] = unzip(lrs);
+  const auto endpoints = unzip(lrs);
+  const auto &ls = get<0>(endpoints);
+  const auto &rs = get<1>(endpoints);
   const int q = lrs.size();
   const int b = max<int>(1, n / sqrt(q + 1));
 
@@ -70,4 +74,27 @@ void mo_rollback(int n, const vc<pair<I, I>> &lrs, const Add &add, const Snapsho
   cauto add_l = [&](int l, int) { add(l, true); };
   cauto add_r = [&](int, int r) { add(r, false); };
   mo_rollback(n, lrs, add_l, add_r, snapshot, rollback, reset, rem);
+}
+
+// 配列との共通部分に正規化した各区間に、元のクエリ番号で答える。
+template <class I, class AddL, class AddR, class Snapshot, class Rollback, class Reset, class Rem>
+void mo_rollback_relaxed(int n, const vc<pair<I, I>> &lrs, const AddL &add_l, const AddR &add_r,
+                        const Snapshot &snapshot, const Rollback &rollback, const Reset &reset,
+                        const Rem &rem)
+{
+  vc<pair<int, int>> ranges;
+  ranges.reserve(lrs.size());
+  for (const auto &[l, r] : lrs) ranges.eb(relaxed_range(l, r, n));
+  mo_rollback(n, ranges, add_l, add_r, snapshot, rollback, reset, rem);
+}
+
+// 配列との共通部分に正規化した各区間に、元のクエリ番号で答える。
+template <class I, class Add, class Snapshot, class Rollback, class Reset, class Rem>
+void mo_rollback_relaxed(int n, const vc<pair<I, I>> &lrs, const Add &add,
+                        const Snapshot &snapshot, const Rollback &rollback, const Reset &reset,
+                        const Rem &rem)
+{
+  auto add_l = [&](int l, int) { add(l, true); };
+  auto add_r = [&](int, int r) { add(r, false); };
+  mo_rollback_relaxed(n, lrs, add_l, add_r, snapshot, rollback, reset, rem);
 }

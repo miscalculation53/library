@@ -338,6 +338,46 @@ def load_source_comments(output: Path) -> set[str]:
     return set()
 
 
+def conditional_spans(text: str) -> list[tuple[int, int]]:
+    """Return conditional blocks as half-open physical line ranges."""
+    stack: list[int] = []
+    spans: list[tuple[int, int]] = []
+    for index, line in enumerate(preprocessor_lines(text)):
+        if CONDITIONAL_OPEN_DIRECTIVE.match(line):
+            stack.append(index)
+        elif CONDITIONAL_CLOSE_DIRECTIVE.match(line) and stack:
+            spans.append((stack.pop(), index + 1))
+    return sorted(spans)
+
+
+def conditional_key(text: str) -> str:
+    return "\n".join(line.strip() for line in strip_comments(text).splitlines()
+                     if line.strip() and not LINE_CONTROL.match(line))
+
+
+def source_conditional_blocks(text: str, source_lines: Sequence[bool]) -> list[str]:
+    lines = text.splitlines(keepends=True)
+    blocks: list[str] = []
+    previous_end = 0
+    for start, end in conditional_spans(text):
+        if start >= previous_end and source_lines[start]:
+            blocks.append("".join(lines[start:end]))
+            previous_end = end
+    return blocks
+
+
+def kept_conditional_starts(
+    text: str, blocks: Iterable[str], *, owners: Sequence[str | None] = (),
+) -> set[int]:
+    keys = {conditional_key(block) for block in blocks}
+    if not keys:
+        return set()
+    lines = text.splitlines(keepends=True)
+    return {start for start, end in conditional_spans(text)
+            if (not owners or owners[start] is None)
+            and conditional_key("".join(lines[start:end])) in keys}
+
+
 def protect_cleanup_comments(text: str, comments: Iterable[str]) -> tuple[str, dict[str, str]]:
     keep = set(comments).union(important_comments(text))
     if not keep:
@@ -922,6 +962,17 @@ class CompilerWorkspace:
         self.portable_workspace: CompilerWorkspace | None = None
         self.submission_workspace: CompilerWorkspace | None = None
         self.force_float128_macro: bool | None = None
+        self.source_conditionals: list[str] | None = None
+        self.source_feature_token: str | None = None
+
+    def preserves_source_conditionals(self, text: str) -> bool:
+        if not self.source_conditionals:
+            return True
+        required = Counter(conditional_key(block) for block in self.source_conditionals)
+        lines = text.splitlines(keepends=True)
+        actual = Counter(conditional_key("".join(lines[start:end]))
+                         for start, end in conditional_spans(text))
+        return not required - actual
 
     def close(self) -> None:
         if self.submission_workspace is not None:
@@ -1168,6 +1219,8 @@ class CompilerWorkspace:
         return value
 
     def object_signature(self, text: str, *, pch: bool | None = None) -> str | None:
+        if not self.preserves_source_conditionals(text):
+            return None
         digest = hashlib.sha256(text.encode()).hexdigest()
         if pch is None and digest in self.object_cache:
             signature, self.object_dependencies, self.object_undefined = self.object_cache[digest]
@@ -1467,6 +1520,7 @@ class CompilerWorkspace:
                 optimization=self.submission_optimization,
             )
         workspace = self.submission_workspace
+        workspace.source_conditionals = self.source_conditionals
         valid, diagnostic = workspace.validate(text, build_pch=build_pch)
         if valid:
             digest = hashlib.sha256(text.encode()).hexdigest()
@@ -1513,6 +1567,7 @@ class CompilerWorkspace:
             if not valid:
                 return None
         workspace = self.submission_workspace
+        workspace.source_conditionals = self.source_conditionals
         signature = workspace.object_signature(text)
         self.object_diagnostic = workspace.object_diagnostic
         self.object_dependencies = workspace.object_dependencies
@@ -1533,6 +1588,8 @@ class CompilerWorkspace:
 
     def validate(self, text: str, *, build_pch: bool = True,
                  parallel_portable: bool = False) -> tuple[bool, str]:
+        if not self.preserves_source_conditionals(text):
+            return False, "source conditional branches changed"
         portable = self.portable_workspace
         if parallel_portable and portable is not None:
             with ThreadPoolExecutor(max_workers=1) as executor:
@@ -2309,16 +2366,19 @@ def wrap_include_directives(text: str) -> tuple[str, dict[int, str]]:
     return "".join(output), includes
 
 
-def wrap_portable_conditionals(text: str) -> tuple[str, dict[int, str]]:
+def wrap_portable_conditionals(
+    text: str, *, keep_starts: Iterable[int] = (),
+) -> tuple[str, dict[int, str]]:
     """Retain f128 feature selection for compilation on the judge's target."""
     lines = text.splitlines(keepends=True)
     visible = preprocessor_lines(text)
     feature = re.compile(r"\b(?:LIBRARY_HAS_FLOAT128|LIBRARY_USE_QUADMATH|__STDCPP_FLOAT128_T__)\b")
     stack: list[tuple[int, bool]] = []
     spans: list[tuple[int, int]] = []
+    keep = set(keep_starts)
     for index, line in enumerate(visible):
         if CONDITIONAL_OPEN_DIRECTIVE.match(line):
-            stack.append((index, feature.search(line) is not None))
+            stack.append((index, index in keep or feature.search(line) is not None))
         elif CONDITIONAL_BRANCH_DIRECTIVE.match(line) and stack:
             start, portable = stack[-1]
             stack[-1] = (start, portable or feature.search(line) is not None)
@@ -2407,10 +2467,14 @@ def filter_preprocessor_output(
 def safe_cleanup_candidate(
     text: str, compiler: CompilerWorkspace, keep_comments: Iterable[str] = (),
 ) -> str:
+    owners: Sequence[str | None] = ()
+    if compiler.source_feature_token is not None:
+        _, owners = bundle_fast.feature_lines(sys.modules[__name__], text, compiler.source_feature_token)
+    keep_starts = kept_conditional_starts(text, compiler.source_conditionals or (), owners=owners)
     protected, comments = protect_cleanup_comments(text, keep_comments)
     protected, links = protect_source_links(protected)
     uncommented = strip_comments(protected, comments)
-    portable, portable_blocks = wrap_portable_conditionals(uncommented)
+    portable, portable_blocks = wrap_portable_conditionals(uncommented, keep_starts=keep_starts)
     wrapped, includes = wrap_include_directives(portable)
     valid, output, stderr = compiler.preprocess_directives(wrapped, keep_comments=bool(comments))
     if not valid:
@@ -2426,13 +2490,21 @@ def safe_cleanup_candidate(
     return compact_source_links(collapse_blank_lines(retain_important_comments(cleaned, important_comments(text))))
 
 
+def conditional_provenance_comments(text: str, compiler: CompilerWorkspace) -> set[str]:
+    token = compiler.source_feature_token
+    if token is None or not compiler.source_conditionals:
+        return set()
+    prefixes = (bundle_fast.marker(token, True), bundle_fast.marker(token, False))
+    return {comment for comment in source_comments(text) if comment.startswith(prefixes)}
+
+
 def try_size_checkpoint(
     text: str, *, compiler: CompilerWorkspace, writer: CheckpointWriter,
     reporter: Reporter, limit: int, keep_comments: Iterable[str] = (),
     reference_checked: bool = False,
 ) -> str | None:
     candidate = text if writer.below_limit(text, limit) else collapse_blank_lines(
-        strip_cleanup_comments(text, keep_comments))
+        strip_cleanup_comments(text, set(keep_comments) | conditional_provenance_comments(text, compiler)))
     if not writer.below_limit(candidate, limit):
         try:
             candidate = safe_cleanup_candidate(text, compiler, keep_comments)
@@ -4348,6 +4420,12 @@ def reduce_unused_candidates(
     target_bytes: int | None = None,
     stage: str = "cleanup",
 ) -> tuple[str, int]:
+    if compiler.source_conditionals:
+        starts = kept_conditional_starts(text, compiler.source_conditionals)
+        protected = [(start, end) for start, end in conditional_spans(text) if start in starts]
+        candidates = [candidate for candidate in candidates
+                      if not any(start <= candidate.end and candidate.start < end
+                                 for start, end in protected)]
     compiler.preserve_initialization(text)
     started = time.monotonic()
     accepted: set[Removal] = set()
@@ -4487,6 +4565,11 @@ def cleanup_text(
     keep_comments: Iterable[str] = (),
     feature_token: str | None = None,
 ) -> str:
+    compiler.source_feature_token = feature_token
+    if feature_token is not None and compiler.source_conditionals is None:
+        _, owners = bundle_fast.feature_lines(sys.modules[__name__], text, feature_token)
+        if owners:
+            compiler.source_conditionals = source_conditional_blocks(text, [owner is None for owner in owners])
     reference_text = text
     limits = checkpoint_limits(target_bytes)
     priority_limit = limits[0] if len(limits) > 1 else None
@@ -4530,7 +4613,8 @@ def cleanup_text(
         writer.report_checkpoint(text, target_bytes)
 
     if target_bytes is not None:
-        quick_candidate = collapse_blank_lines(strip_cleanup_comments(text, keep_comments))
+        quick_candidate = collapse_blank_lines(strip_cleanup_comments(
+            text, keep_comments | conditional_provenance_comments(text, compiler)))
         if writer.below_limit(quick_candidate, target_bytes):
             started = time.monotonic()
             reporter.phase("cleanup", "validating a quick comment-only checkpoint")
@@ -4827,6 +4911,8 @@ class FastBundler:
         self.stack: list[Path] = []
         self.inputs: dict[str, str] = {}
         self.uses_library = False
+        self.source_conditionals: list[str] = []
+        self.external_features: dict[Path, str] = {}
 
     def _resolve(self, name: str, included_from: Path) -> Path:
         for root in [included_from.parent, *self.include_paths]:
@@ -4961,8 +5047,21 @@ class FastBundler:
             if conditional_depth != 0:
                 raise FastBundleUnsupported(f"unmatched conditional in {path.name}")
             feature = bundle_fast.feature_name(path, self.library_root)
+            if feature is None and add_source_link and self.library_root is not None:
+                feature = self.external_features.setdefault(path, f"source:include-{len(self.external_features)}")
             begin = bundle_fast.marker(self.feature_token, True, feature) + "\n" if feature else ""
             end = bundle_fast.marker(self.feature_token, False, feature) + "\n" if feature else ""
+            if not add_source_link:
+                previous_end = 0
+                for start, stop in conditional_spans(text):
+                    if start < previous_end:
+                        continue
+                    self.source_conditionals.append(replace_lines_preserving_comments(
+                        "".join(lines[start:stop]),
+                        {index - start: value for index, value in replacements.items() if start <= index < stop},
+                        source_comments(text),
+                    ))
+                    previous_end = stop
             return prefix + begin + replace_lines_preserving_comments(
                 text, replacements, source_comments(text) if not add_source_link else (),
             ) + end
@@ -5141,13 +5240,20 @@ def common_compiler_from_args(
 
 def canonical_oj_bundle(
     text: str, source: Path, include_paths: Sequence[Path], repo_root: Path,
+    *, metadata: dict | None = None,
 ) -> str:
     resolver = OriginResolver(
         base_dir=source.parent, source=source, include_paths=include_paths,
     )
-    return BundleDocument.parse(
+    document = BundleDocument.parse(
         text, resolver=resolver, library_root=repo_root,
-    ).render(set(), keep_line=False)
+    )
+    if metadata is not None:
+        metadata["source_conditionals"] = source_conditional_blocks(
+            "".join(line.text for line in document.lines),
+            [line.origin_key in {None, resolver.source_key} for line in document.lines],
+        )
+    return document.render(set(), keep_line=False)
 
 
 def expand_source(
@@ -5160,6 +5266,7 @@ def expand_source(
         bundled = bundler.bundle(source)
         if metadata is not None:
             metadata["feature_token"] = bundler.feature_token
+            metadata["source_conditionals"] = bundler.source_conditionals
         return bundled, "fast", bundler.inputs
     except FastBundleUnsupported as exc:
         if no_fallback:
@@ -5173,7 +5280,7 @@ def expand_source(
         cxx=resolve_executable(cxx, ("g++-15", "g++-14", "g++")),
         inputs=inputs,
     )
-    return canonical_oj_bundle(raw_bundle, source, include_paths, repo_root), "oj-bundle", inputs
+    return canonical_oj_bundle(raw_bundle, source, include_paths, repo_root, metadata=metadata), "oj-bundle", inputs
 
 
 def expand_command(args: argparse.Namespace, repo_root: Path) -> None:
@@ -5262,6 +5369,8 @@ def bundle_command(args: argparse.Namespace, repo_root: Path) -> None:
             except FastBundleUnsupported:
                 expanded = None
             if expanded is not None:
+                compiler.source_conditionals = metadata.get("source_conditionals", [])
+                compiler.source_feature_token = metadata.get("feature_token")
                 stamp = SubmissionStamp(inputs[str(source)], hashlib.sha256(expanded.encode()).hexdigest())
                 writer = CheckpointWriter(output, reporter, stamp=stamp)
                 selected = bundle_fast.try_cleanup(sys.modules[__name__], expanded, compiler=compiler,
@@ -5288,10 +5397,12 @@ def bundle_command(args: argparse.Namespace, repo_root: Path) -> None:
             inputs=inputs,
         )
         reporter.done("bundle", "oj-bundle completed", started)
-        canonical = canonical_oj_bundle(raw_bundle, source, include_paths, repo_root)
+        metadata = {}
+        canonical = canonical_oj_bundle(raw_bundle, source, include_paths, repo_root, metadata=metadata)
+        compiler.source_conditionals = metadata["source_conditionals"]
         stamp = SubmissionStamp(inputs[str(source)], hashlib.sha256(canonical.encode()).hexdigest())
         save_source_comments(output, comments, provenance={
-            "source": str(source), "inputs": inputs, "input_digest": stamp.input_digest,
+            "source": str(source), "inputs": inputs, "input_digest": stamp.input_digest, **metadata,
         })
         writer = CheckpointWriter(output, reporter, stamp=stamp)
         resolver = OriginResolver(
@@ -5437,14 +5548,23 @@ def cleanup_command(args: argparse.Namespace, repo_root: Path) -> None:
         if not args.safe_only:
             cppcheck = resolve_executable(args.cppcheck, ("cppcheck",))
         feature_token = None
-        if stamp is not None:
-            try:
-                provenance = json.loads(comment_record_path(path).read_text())
-                token = provenance.get("feature_token")
-                if provenance.get("input_digest") == stamp.input_digest and isinstance(token, str) and re.fullmatch(r"[0-9a-f]{32}", token):
-                    feature_token = token
-            except (OSError, ValueError):
-                pass
+        try:
+            provenance = json.loads(comment_record_path(path).read_text())
+            token = provenance.get("feature_token")
+            if (stamp is not None and provenance.get("input_digest") == stamp.input_digest
+                    and isinstance(token, str) and re.fullmatch(r"[0-9a-f]{32}", token)):
+                feature_token = token
+            blocks = provenance.get("source_conditionals")
+            if isinstance(blocks, list) and all(isinstance(block, str) for block in blocks):
+                owners: Sequence[str | None] = ()
+                if feature_token is not None:
+                    _, owners = bundle_fast.feature_lines(sys.modules[__name__], text, feature_token)
+                starts = kept_conditional_starts(text, blocks, owners=owners)
+                lines = text.splitlines(keepends=True)
+                compiler.source_conditionals = ["".join(lines[start:end])
+                                                for start, end in conditional_spans(text) if start in starts]
+        except (OSError, ValueError):
+            pass
         if feature_token is not None and not args.safe_only:
             writer.layout_started = command_started
         cleaned = cleanup_text(

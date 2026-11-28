@@ -11,9 +11,9 @@
 
 係数 $a,b$、クエリ座標 $x$、交点の境界は `T` で管理し、評価値 $ax+b$ は `U` で計算して返す。`T` は必須で、`U` の既定値は `larger_int_t<T>` である。例えば `T = ll` なら `U = i128`、`T = Rational<ll>` なら `U = Rational<i128>` になる。
 
-型引数は `T, U, Compare, inftyT, inftyU` の順に指定する。評価の中間計算も `ll` に収まる場合は `ConvexHullTrick<ll, ll>` とできる。`U` を広げても、係数の符号反転や交点を作る差の計算は `T` のままである。
+型引数は `T, U, Compare, inftyT` の順に指定する。評価の中間計算も `ll` に収まる場合は `ConvexHullTrick<ll, ll>` とできる。`U` を広げても、係数の符号反転や交点を作る差の計算は `T` のままである。
 
-`inftyT` は境界に使い、省略時は `T` の[既定の無限大](../utils/default_infty.md)を使う。空の問い合わせは `nullopt`。型引数 `inftyU` は既存の型指定との互換性のため保持し、問い合わせ結果には使わない。
+`inftyT` は境界に使い、省略時は `T` の[既定の無限大](../utils/default_infty.md)を使う。空の問い合わせは `nullopt` を返す。
 
 `T` が整数型の場合は、2直線の交点を floor した整数境界を持つ。厳密な有理数座標を使う場合は `T = Rational<ll>`、浮動小数点数を使う場合は `T = long double` などとする。
 
@@ -94,7 +94,7 @@ auto best_line = cht.query(R(1, 2))->second;
 
 ```cpp
 template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+          auto inftyT = nullptr>
 struct ConvexHullTrick
 ```
 
@@ -236,7 +236,7 @@ void clear()
 
 ```cpp
 template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+          auto inftyT = nullptr>
 struct ConvexHullTrickMonotoneSlope
 ```
 

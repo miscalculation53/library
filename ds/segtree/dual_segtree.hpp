@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 /*!
  * Portions corresponding to AtCoder Library (CC0-1.0): iterative propagation of boundary paths.
  * Upstream: atcoder/lazysegtree.hpp
@@ -88,6 +90,12 @@ public:
       if (r & 1) all_apply(--r, f);
       l >>= 1, r >>= 1;
     }
+  }
+  template <class L, class R>
+  void apply_relaxed(L l, R r, const F &f)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) apply(a, b, f);
   }
 
   local(vc<S> content() const

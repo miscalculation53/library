@@ -128,3 +128,16 @@ sqrt_decomposition<B>(n, l, r,
 
 - 各処理が $O(1)$ のとき、$O(B + (r-l)/B)$
 - 点への呼び出しは高々 $2(B-1)$ 回、ブロックへの呼び出しは高々 $\lceil(r-l)/B\rceil$ 回
+
+#### 制約を緩めた区間操作
+
+```cpp
+sqrt_decomposition_blocks_relaxed(n, l, r)
+sqrt_decomposition_relaxed(n, l, r, point, block)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

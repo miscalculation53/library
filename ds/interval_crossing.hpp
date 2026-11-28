@@ -81,6 +81,11 @@ public:
     if (id == -1) return nullopt;
     return Interval{id, intervals[id].first, intervals[id].second};
   }
+  optional<Interval> find_crossing_relaxed(const T &l, const T &r) const
+  {
+    return l < r ? find_crossing(l, r) : nullopt;
+  }
+
   // 交差する登録区間の {id, l, r}
   // 該当する区間がなければ nullopt
   // id は登録中でもよい (自身との交差は生じないので)
@@ -91,6 +96,11 @@ public:
   }
   // 現在の区間族がラミナーであるとして、追加後もラミナーであるか
   bool can_insert(const T &l, const T &r) const { return find_crossing_id(l, r) == -1; }
+  bool can_insert_relaxed(const T &l, const T &r) const
+  {
+    return !find_crossing_relaxed(l, r);
+  }
+
   // 現在の区間族がラミナーであるとして、追加後もラミナーであるか
   bool can_insert(int id) const
   {

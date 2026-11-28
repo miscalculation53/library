@@ -39,7 +39,11 @@ void check_interval(ll l, ll r)
   vc<pair<ll, ll>> actual;
   for (auto [p, x] : range) actual.emplace_back(p, x);
   assert(actual == small);
-  assert(segmented_factorize(l, r) == expected);
+  const auto actual_factorizations = segmented_factorize(l, r);
+  assert(actual_factorizations.size() == expected.size());
+  for (size_t i = 0; i < actual_factorizations.size(); ++i)
+    assert(equal(actual_factorizations[i].begin(), actual_factorizations[i].end(),
+                 expected[i].begin(), expected[i].end()));
 }
 
 void test_iterators()

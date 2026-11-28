@@ -319,8 +319,6 @@ void verify_same_value_type()
   assert(cht.max_query_monotone(x, -1)->first == -x - 1);
 }
 
-constexpr i128 wide_empty_value() { return i128(1) << 100; }
-
 void test_value_types()
 {
   verify_wide_input<ConvexHullTrickDotProduct<ll>>();
@@ -328,13 +326,12 @@ void test_value_types()
   verify_same_value_type<ConvexHullTrickDotProduct<ll, ll>>();
   verify_same_value_type<ConvexHullTrickDotProductMonotoneSlope<ll, ll>>();
 
-  // Legacy infinity parameters do not turn an empty query into a value.
-  ConvexHullTrickDotProduct<ll, i128, wide_empty_value> wide_empty;
+  ConvexHullTrickDotProduct<ll, i128> wide_empty;
   assert(!wide_empty.min_query(0, 0));
   assert(!wide_empty.max_query(0, 0));
   wide_empty.add(2, 3);
   assert(wide_empty.min_query(4, 5)->first == 23);
-  ConvexHullTrickDotProduct<int, ll, 1> small_empty;
+  ConvexHullTrickDotProduct<int, ll> small_empty;
   small_empty.add(0, 0);
   small_empty.add(1, 100);
   assert(small_empty.min_query(-200, 1)->first == -100);

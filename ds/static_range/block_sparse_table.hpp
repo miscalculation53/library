@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "sparse_table.hpp"
@@ -61,6 +63,12 @@ public:
       repi(k, l, r) res = M::op(res, v[k]);
       return res;
     }
+  }
+  template <class L, class R>
+  S prod_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? M::e() : prod(a, b);
   }
 
   vc<S> content() const { return v; }

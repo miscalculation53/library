@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../algebra/monoid_power.hpp"
 #include "segtree_range.hpp"
 
@@ -225,6 +227,12 @@ public:
     for (int h = right_start; h < split; ++h) pull((right - 1) >> h);
     for (int h = common_start; h <= height; ++h) pull(left >> h);
   }
+  template <class L, class R>
+  void set_relaxed(L l, R r, const S &x)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) set(a, b, x);
+  }
 
   void set(int p, const S &x)
   {
@@ -248,6 +256,12 @@ public:
     return M::op(border_prod<true>(2 * i, half, mid - left),
                  border_prod<false>(2 * i + 1, half, right - mid));
   }
+  template <class L, class R>
+  S prod_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? M::e() : prod(a, b);
+  }
 
   S get(int p) const
   {
@@ -268,6 +282,13 @@ public:
     assert(0 <= l && l <= r && r <= n);
     if (l < r) apply_range(1, 0, siz, l, r, x, apply);
     return x;
+  }
+  template <class X, class L, class R, class G>
+  X prod_apply_relaxed(L l, R r, X x, G &&apply) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a == b) return x;
+    return prod_apply<X>(a, b, std::forward<X>(x), apply);
   }
 
   // g(prod(l, r)) が true となる最大の r を返す

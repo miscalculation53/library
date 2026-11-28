@@ -1,43 +1,25 @@
 #pragma once
 
-#include "../template/template_all_but_modint.hpp"
-
-#include "../math/rational.hpp"
-#include "../utils/is_integral_ext.hpp"
-#include "../utils/larger_int.hpp"
+#include "../geometry/convex_polyhedron_2d.hpp"
 
 /**
  * @brief Half-Plane Intersection
  * @docs docs/convex/halfplane_intersection.md
  */
 
-template <class T = ll, class Calc = larger_int_t<larger_int_t<T>>>
+// T: ax+by+c<=0 の入力係数 a,b,c の型
+// Calc: 境界係数と法線の行列式を表す型
+// |a|,|b|<=D, |c|<=E のとき、2D^2, E, 2DE が Calc に収まれば十分
+template <class T = ll, class Calc = larger_int_t<T>>
 struct HalfPlaneIntersection
 {
   static_assert(is_integral_ext<T> && is_signed_ext<T>);
   static_assert(is_integral_ext<Calc> && is_signed_ext<Calc>);
-
-  using Fraction = Rational<Calc>;
-
-  struct HalfPlane
-  {
-    T a, b, c;
-    int id = -1;
-    CPP_DUMP_DEFINE_DATA(a, b, c, id);
-  };
-
-  struct Point
-  {
-    Fraction x, y;
-    CPP_DUMP_DEFINE_DATA(x, y);
-  };
-
-  enum class Status
-  {
-    Empty,
-    Unbounded,
-    Bounded,
-  };
+  using Polyhedron = ConvexPolyhedron2D<T, Calc>;
+  using HalfPlane = HalfPlane2D<T>;
+  using Fraction = typename Polyhedron::value_type;
+  using Point = typename Polyhedron::P;
+  enum class Status { Empty, Unbounded, Bounded };
 
   local(friend ostream &operator<<(ostream &os, Status status)
   {
@@ -59,220 +41,87 @@ struct HalfPlaneIntersection
   };
 
 private:
-  struct Line
-  {
-    T a, b, c;
-    int id;
-    bool box;
-  };
-
-  struct FractionPoint
-  {
-    Calc x, y, den;
-  };
-
   vc<HalfPlane> hps;
-  T infty;
   int add_cnt = 0;
+  mutable optional<Polyhedron> cached_region;
+  mutable optional<vc<int>> cached_ids;
 
-  static Calc det(const Line &p, const Line &q)
-  {
-    return Calc(p.a) * Calc(q.b) - Calc(p.b) * Calc(q.a);
-  }
-
-  static Calc dot_normal(const Line &p, const Line &q)
-  {
-    return Calc(p.a) * Calc(q.a) + Calc(p.b) * Calc(q.b);
-  }
-
-  static int half(const Line &p)
-  {
-    Calc x = -Calc(p.b), y = Calc(p.a);
-    return y > 0 || (y == 0 && x >= 0) ? 0 : 1;
-  }
-
-  static bool angle_less(const Line &p, const Line &q)
-  {
-    int ph = half(p), qh = half(q);
-    if (ph != qh) return ph < qh;
-    Calc cr = det(p, q);
-    return cr != 0 && cr > 0;
-  }
-
-  static bool parallel(const Line &p, const Line &q) { return det(p, q) == 0; }
-
-  static bool same_direction(const Line &p, const Line &q)
-  {
-    return parallel(p, q) && dot_normal(p, q) > 0;
-  }
-
-  static bool stricter(const Line &p, const Line &q)
-  {
-    Calc z;
-    if (q.a != 0)
-    {
-      z = Calc(p.c) * Calc(q.a) - Calc(p.a) * Calc(q.c);
-      if (q.a < 0) z = -z;
-    }
-    else
-    {
-      z = Calc(p.c) * Calc(q.b) - Calc(p.b) * Calc(q.c);
-      if (q.b < 0) z = -z;
-    }
-    return z > 0;
-  }
-
-  static FractionPoint intersection(const Line &p, const Line &q)
-  {
-    FractionPoint res{
-        Calc(p.b) * Calc(q.c) - Calc(q.b) * Calc(p.c),
-        Calc(p.c) * Calc(q.a) - Calc(q.c) * Calc(p.a), det(p, q)};
-    if (res.den < 0) res.x = -res.x, res.y = -res.y, res.den = -res.den;
-    return res;
-  }
-
-  static Calc side(const Line &h, const FractionPoint &p)
-  {
-    return Calc(h.a) * p.x + Calc(h.b) * p.y + Calc(h.c) * p.den;
-  }
-
-  static bool outside(const Line &h, const FractionPoint &p) { return side(h, p) > 0; }
-
-  static Point point(const FractionPoint &p)
-  {
-    return {Fraction(p.x, p.den), Fraction(p.y, p.den)};
-  }
-
-  static HalfPlane halfplane(const Line &h) { return {h.a, h.b, h.c, h.id}; }
+  void invalidate()
+  { cached_region.reset(); cached_ids.reset(); }
 
 public:
-  CPP_DUMP_DEFINE_DATA(hps, infty);
+  CPP_DUMP_DEFINE_DATA(hps, cached_region, cached_ids);
 
-  // 空の半平面集合を作る。infty は非有界判定用の内部の枠に使う。
-  explicit HalfPlaneIntersection(T infty = default_infty<T>()) : infty(infty)
+  // 全平面から始める。
+  HalfPlaneIntersection() = default;
+
+  HalfPlaneIntersection(const HalfPlaneIntersection &) = default;
+  HalfPlaneIntersection &operator=(const HalfPlaneIntersection &) = default;
+  HalfPlaneIntersection(HalfPlaneIntersection &&other) noexcept
+      : hps(std::move(other.hps)), add_cnt(other.add_cnt),
+        cached_region(std::move(other.cached_region)), cached_ids(std::move(other.cached_ids))
+  { other.invalidate(); }
+  HalfPlaneIntersection &operator=(HalfPlaneIntersection &&other) noexcept
   {
-    assert(infty > 0);
+    if (this == &other) return *this;
+    hps = std::move(other.hps); add_cnt = other.add_cnt;
+    cached_region = std::move(other.cached_region); cached_ids = std::move(other.cached_ids);
+    other.invalidate();
+    return *this;
   }
 
-  // ax + by + c <= 0 を追加する。id は 0 始まりの追加順になる。
+  // ax+by+c<=0 を追加する。id 省略時は clear 以降の追加順。
   void add(T a, T b, T c) { add(a, b, c, add_cnt); }
-
-  // ax + by + c <= 0 を指定した id で追加する。
   void add(T a, T b, T c, int id)
+  { hps.push_back({a, b, c, id}); ++add_cnt; invalidate(); }
+
+  // 共通部分を表す凸多面集合を返す。参照は add・clear・代入・ムーブまで有効。
+  const Polyhedron &polyhedron() const
   {
-    add_cnt++;
-    hps.eb(HalfPlane{a, b, c, id});
+    if (!cached_region) cached_region.emplace(Polyhedron::from_halfplanes(hps));
+    return *cached_region;
   }
 
-  // 共通部分の状態、境界に残る半平面、有限頂点を返す。
+  // 有界な領域の頂点列を返す。空集合は空配列、一点・線分は1点・両端の2点。
+  const vc<Point> &polygon() const
+  {
+    const auto &r = polyhedron();
+    assert(r.is_bounded());
+    return r.finite_vertices();
+  }
+
+  // Coordinate: 返す座標型。各分子・分母が収まること。有界な頂点列をコピーして返す。
+  template <class Coordinate> Polygon<Coordinate> polygon() const
+  {
+    auto p = polyhedron().template polygon<Coordinate>();
+    assert(p);
+    return std::move(*p);
+  }
+
+  bool empty() const { return polyhedron().empty(); }
+  bool is_bounded() const { return polyhedron().is_bounded(); }
+
+  // 共通部分の境界半平面の id を偏角順に返す。
+  const vc<int> &boundary_ids() const
+  {
+    if (!cached_ids)
+    {
+      vc<int> ids;
+      for (const auto &h : polyhedron().boundary_halfplanes()) ids.push_back(h.id);
+      cached_ids.emplace(std::move(ids));
+    }
+    return *cached_ids;
+  }
+
+  // 状態・境界半平面・有限頂点を返す。
   Result intersection() const
   {
-    vc<Line> ls;
-    ls.reserve(hps.size() + 4);
-    for (const HalfPlane &h : hps)
-    {
-      if (h.a == 0 && h.b == 0)
-      {
-        if (h.c > 0) return {Status::Empty, {}, {}};
-        continue;
-      }
-      ls.eb(Line{h.a, h.b, h.c, h.id, false});
-    }
-    ls.eb(Line{1, 0, -infty, -1, true});
-    ls.eb(Line{-1, 0, -infty, -1, true});
-    ls.eb(Line{0, 1, -infty, -1, true});
-    ls.eb(Line{0, -1, -infty, -1, true});
-
-    sort(ls.begin(), ls.end(), angle_less);
-    vc<Line> ord;
-    ord.reserve(ls.size());
-    for (const Line &p : ls)
-    {
-      if (!ord.empty() && same_direction(ord.back(), p))
-      {
-        if (stricter(p, ord.back())) ord.back() = p;
-      }
-      else
-        ord.eb(p);
-    }
-    if (ord.size() >= 2 && same_direction(ord.front(), ord.back()))
-    {
-      if (stricter(ord.back(), ord.front())) ord.front() = ord.back();
-      ord.pop_back();
-    }
-
-    deque<Line> dq;
-    for (const Line &p : ord)
-    {
-      while (dq.size() >= 2)
-      {
-        if (parallel(dq[dq.size() - 2], dq.back())) return {Status::Empty, {}, {}};
-        if (!outside(p, intersection(dq[dq.size() - 2], dq.back()))) break;
-        dq.pop_back();
-      }
-      while (dq.size() >= 2)
-      {
-        if (parallel(dq[0], dq[1])) return {Status::Empty, {}, {}};
-        if (!outside(p, intersection(dq[0], dq[1]))) break;
-        dq.pop_front();
-      }
-      if (!dq.empty() && parallel(dq.back(), p)) return {Status::Empty, {}, {}};
-      dq.eb(p);
-    }
-
-    while (dq.size() >= 3)
-    {
-      if (parallel(dq[dq.size() - 2], dq.back())) return {Status::Empty, {}, {}};
-      if (!outside(dq.front(), intersection(dq[dq.size() - 2], dq.back()))) break;
-      dq.pop_back();
-    }
-    while (dq.size() >= 3)
-    {
-      if (parallel(dq[0], dq[1])) return {Status::Empty, {}, {}};
-      if (!outside(dq.back(), intersection(dq[0], dq[1]))) break;
-      dq.pop_front();
-    }
-    if (dq.size() < 3 || parallel(dq.front(), dq.back()))
-      return {Status::Empty, {}, {}};
-
-    int n = dq.size();
-    vc<FractionPoint> ps(n);
-    repi(i, n)
-    {
-      const Line &p = dq[i], &q = dq[(i + 1) % n];
-      if (parallel(p, q)) return {Status::Empty, {}, {}};
-      ps[i] = intersection(p, q);
-    }
-    bool has_interior = false;
-    optional<Line> edge;
-    repi(i, n) if (side(dq[(i + n - 1) % n], ps[i]) < 0)
-    {
-      if (edge && !parallel(*edge, dq[i])) has_interior = true;
-      if (!edge) edge = dq[i];
-    }
-    if (!has_interior) return {Status::Empty, {}, {}};
-
-    bool unbounded = false;
-    vc<HalfPlane> boundaries;
-    for (const Line &p : dq)
-    {
-      unbounded |= p.box;
-      if (!p.box) boundaries.eb(halfplane(p));
-    }
-
-    vc<Point> vertices;
-    if (!unbounded)
-      for (const FractionPoint &p : ps) vertices.eb(point(p));
-    else
-      repi(i, n) if (!dq[i].box && !dq[(i + 1) % n].box) vertices.eb(point(ps[i]));
-    return {unbounded ? Status::Unbounded : Status::Bounded,
-            std::move(boundaries), std::move(vertices)};
+    const auto &r = polyhedron();
+    Result result{r.empty() ? Status::Empty : r.is_bounded() ? Status::Bounded : Status::Unbounded, {}, r.finite_vertices()};
+    for (const auto &h : r.boundary_halfplanes()) result.boundaries.push_back({T(h.a), T(h.b), T(h.c), h.id});
+    return result;
   }
 
-  // すべての半平面と自動採番を消去する。
-  void clear()
-  {
-    hps.clear();
-    add_cnt = 0;
-  }
+  // 半平面をすべて消去し、自動採番を0へ戻す。
+  void clear() { hps.clear(); add_cnt = 0; invalidate(); }
 };

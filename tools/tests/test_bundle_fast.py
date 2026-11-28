@@ -44,6 +44,27 @@ class FastFeatureTest(unittest.TestCase):
             self.assertNotIn("return x+1", result)
             self.assertEqual(compiler.object_signature(source), compiler.object_signature(result))
 
+    def test_feature_cleanup_preserves_source_conditionals(self):
+        source_block = '''#if 0
+int source_debug() { return 17; }
+#elif defined(LOCAL)
+int source_debug() { return 19; }
+#endif
+'''
+        source = self.marked('''#ifdef LOCAL
+int library_debug = 3;
+#endif
+template<class T>
+constexpr int dormant(T x) { return x + 1; }
+''') + source_block + 'int main() { return 0; }\n'
+        with self.compiler() as compiler:
+            result = self.reduce(compiler, source)
+            self.assertIsNotNone(result)
+            self.assertIn(source_block, result)
+            self.assertNotIn('library_debug', result)
+            self.assertNotIn('#if 0', result.replace(source_block, ''))
+            self.assertTrue(compiler.validate_submission(result)[0])
+
     def test_unused_modint_group_and_source_aliases_are_removed_together(self):
         source = f.marker(self.token, True, 'source:math/modint/template_modint.hpp') + '\n'
         source += 'struct Mint {int value;};\nusing modint998244353=Mint;\n'
@@ -1017,15 +1038,18 @@ int main(){return Box(0).top;}
                 self.assertIsNone(self.reduce(compiler, source))
         self.assertGreater(calls, 1)
 
-    def test_target_macro_alias_is_frozen_for_the_selected_target(self):
+    def test_target_macro_alias_is_frozen_only_in_library_code(self):
         source = "#define TARGET_VERSION __GNUC__\n"
-        source += self.marked("template<class T>\nconstexpr int dormant(T x){return x+1;}\n")
+        source += self.marked("#if TARGET_VERSION >= 100\nint selected_value = 1;\n#else\nint selected_value = 0;\n#endif\n"
+                              "template<class T>\nconstexpr int dormant(T x){return x+1;}\n")
         source += "#if TARGET_VERSION >= 100\nint main(){return dormant(0);}\n#else\nint main(){return 0;}\n#endif\n"
         with self.compiler() as compiler:
             result = self.reduce(compiler, source)
             self.assertIsNotNone(result)
-            self.assertNotIn("int main(){return dormant(0);}", result)
+            self.assertIn("int main(){return dormant(0);}", result)
             self.assertIn("int main(){return 0;}", result)
+            self.assertIn("#if TARGET_VERSION >= 100", result)
+            self.assertNotIn("int selected_value = 1;", result)
             self.assertEqual(compiler.object_signature(source), compiler.object_signature(result))
 
     def test_explicit_source_path_uses_the_conservative_path(self):

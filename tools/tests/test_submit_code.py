@@ -1803,6 +1803,32 @@ int main() {
         self.assertNotIn("T unused(T x)", cleaned)
         self.assertNotIn("unused_recursive", cleaned)
 
+    def test_unused_reduction_skips_protected_source_conditionals_before_validation(self) -> None:
+        cxx = shutil.which('g++-15') or shutil.which('g++-14')
+        if cxx is None:
+            self.skipTest('GNU C++ compiler is unavailable')
+        block = '#ifndef LOCAL\n#define FAST_IO\n#endif\n'
+        source = block + 'int unused_helper() { return 1; }\nint main() {}\n'
+        candidates = [submit_code.Removal(1, 1, 'unused macro', 'FAST_IO'),
+                      submit_code.Removal(3, 3, 'unused function', 'unused_helper')]
+        reporter = submit_code.Reporter(stream=io.StringIO())
+        with tempfile.TemporaryDirectory() as directory, submit_code.CompilerWorkspace(
+            cxx=cxx, standard='c++23', include_paths=[], extra_args=[],
+            timeout=None, reporter=reporter,
+        ) as compiler:
+            compiler.source_conditionals = [block]
+            writer = submit_code.CheckpointWriter(Path(directory) / 'bundle.cpp', reporter)
+            writer.current = source
+            with patch.object(compiler, 'validate', wraps=compiler.validate) as validate:
+                cleaned, accepted = submit_code.reduce_unused_candidates(
+                    source, candidates, compiler=compiler, writer=writer, reporter=reporter,
+                )
+            self.assertEqual(accepted, 1)
+            self.assertIn(block, cleaned)
+            self.assertNotIn('unused_helper', cleaned)
+            self.assertTrue(all(compiler.preserves_source_conditionals(call.args[0])
+                                for call in validate.call_args_list))
+
     def test_uninstantiated_template_bodies_can_be_stubbed_together(self) -> None:
         source = '''template <class T>
 struct Box {
@@ -2072,6 +2098,106 @@ class SubmissionStampTest(unittest.TestCase):
         if cxx is None:
             self.skipTest('GNU C++ compiler is unavailable')
         return self.command('cleanup', str(self.output), '--safe-only', '--cxx', cxx)
+
+    def test_cleanup_preserves_source_conditionals_and_cleans_header_conditionals(self):
+        cxx = shutil.which('g++-15') or shutil.which('g++-14')
+        if cxx is None:
+            self.skipTest('GNU C++ compiler is unavailable')
+        self.dependency.write_text('''#pragma once
+#ifdef LOCAL
+int library_debug = 7;
+#else
+int value = 0;
+#endif
+''')
+        source = '''#ifndef LOCAL
+#define FAST_IO
+#endif
+#include "dependency.hpp"
+#ifdef LOCAL
+// 手元の設定
+constexpr int source_mode = 2;
+#elif defined(FAST_IO)
+constexpr int source_mode = 1;
+#else
+constexpr int source_mode = 0;
+#endif
+int main() {
+#if 0
+  this branch is kept verbatim;
+#else
+#ifdef LOCAL
+  return source_mode != 2;
+#else
+  return source_mode != 1;
+#endif
+#endif
+}
+'''
+        for safe_only in (True, False):
+            with self.subTest(safe_only=safe_only):
+                self.source.write_text(source)
+                self.expand()
+                self.source.write_text('int main() {}\n')
+                arguments = ['cleanup', str(self.output), '--cxx', cxx]
+                if safe_only:
+                    arguments.append('--safe-only')
+                for iteration in range(2):
+                    result, message = self.command(*arguments)
+                    self.assertEqual(result, 0, message)
+                    _, body = submit_code.SubmissionStamp.read(self.output.read_text())
+                    self.assertNotIn('library_debug', body)
+                    for block in submit_code.source_conditional_blocks(source, [True] * len(source.splitlines())):
+                        self.assertIn(block, body)
+                    self.assertNotIn('submit_code_portable_', body)
+                    if iteration:
+                        self.assertEqual(body, previous)
+                    previous = body
+                for extra_args in ([], ['-DLOCAL']):
+                    with submit_code.CompilerWorkspace(
+                        cxx=cxx, standard='c++23', include_paths=[], extra_args=extra_args,
+                        timeout=None, reporter=submit_code.Reporter(stream=io.StringIO()),
+                    ) as compiler:
+                        valid, diagnostic = compiler.validate(body)
+                        self.assertTrue(valid, diagnostic)
+
+    def test_fallback_records_only_source_conditionals(self):
+        cxx = shutil.which('g++-15') or shutil.which('g++-14')
+        if cxx is None:
+            self.skipTest('GNU C++ compiler is unavailable')
+        raw = '''#line 1 "dependency.hpp"
+#ifdef LOCAL
+int library_debug = 1;
+#endif
+#line 1 "solution.cpp"
+#if defined(LOCAL)
+int source_debug = 1;
+#endif
+int main() { return 0; }
+'''
+        metadata = {}
+        bundled = submit_code.canonical_oj_bundle(raw, self.source, [self.root], self.root, metadata=metadata)
+        with submit_code.CompilerWorkspace(
+            cxx=cxx, standard='c++23', include_paths=[], extra_args=[],
+            timeout=None, reporter=submit_code.Reporter(stream=io.StringIO()),
+        ) as compiler:
+            compiler.source_conditionals = metadata['source_conditionals']
+            cleaned = submit_code.safe_cleanup_candidate(bundled, compiler)
+            self.assertNotIn('library_debug', cleaned)
+            self.assertIn('#if defined(LOCAL)\nint source_debug = 1;\n#endif', cleaned)
+            self.assertEqual(submit_code.safe_cleanup_candidate(cleaned, compiler), cleaned)
+            self.assertTrue(compiler.validate(cleaned)[0])
+
+    def test_identical_source_and_header_conditionals_keep_their_ownership(self):
+        block = '#if 0\nint inactive = 1;\n#endif\n'
+        self.dependency.write_text('#pragma once\n' + block)
+        self.source.write_text('#include "dependency.hpp"\n' + block + 'int main() {}\n')
+        result, message = self.command('expand', str(self.source), '-o', str(self.output),
+                                       '-I', str(self.root))
+        self.assertEqual(result, 0, message)
+        result, message = self.clean()
+        self.assertEqual(result, 0, message)
+        self.assertEqual(self.output.read_text().count(block), 1)
 
     def test_unreached_size_target_is_reported_as_failure(self):
         cxx = shutil.which('g++-15') or shutil.which('g++-14')

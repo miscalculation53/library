@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -551,10 +553,23 @@ public:
         root_ = connect(begin.first, end.second);
         destroy(begin.second);
     }
+    template <class L, class R>
+    void erase_relaxed(L l, R r) {
+        auto [a, b] = relaxed_range(l, r, size());
+        if (a < b) erase(a, b);
+    }
+
     S prod(int l, int r) const {
         assert(0 <= l && l <= r && r <= size());
         return query(root_, l, r);
     }
+    template <class L, class R>
+    S prod_relaxed(L l, R r) const
+    {
+      auto [a, b] = relaxed_range(l, r, size());
+      return a == b ? A::e() : prod(a, b);
+    }
+
     S all_prod() const { return root_ ? root_->forward : A::e(); }
     SequenceTreeImpl split(int k) {
         assert(0 <= k && k <= size());
@@ -579,6 +594,12 @@ public:
         result.root_ = begin.second;
         return result;
     }
+    template <class L, class R>
+    SequenceTreeImpl extract_relaxed(L l, R r) {
+        auto [a, b] = relaxed_range(l, r, size());
+        return extract(a, b);
+    }
+
     void reverse(int l, int r) {
         assert(0 <= l && l <= r && r <= size());
         if (r - l <= 1) return;
@@ -587,6 +608,12 @@ public:
         flip(begin.second);
         root_ = connect(connect(begin.first, begin.second), end.second);
     }
+    template <class L, class R>
+    void reverse_relaxed(L l, R r) {
+        auto [a, b] = relaxed_range(l, r, size());
+        if (a < b) reverse(a, b);
+    }
+
     void move(int l, int r, int k) {
         assert(0 <= l && l <= r && r <= size());
         assert(0 <= k && k <= size() - (r - l));
@@ -596,11 +623,25 @@ public:
         root_ = connect(connect(parts.first, middle.root_), parts.second);
         middle.root_ = nullptr;
     }
+    template <class L, class R>
+    void move_relaxed(L l, R r, int k) {
+        auto [a, b] = relaxed_range(l, r, size());
+        assert(0 <= k && k <= size() - (b - a));
+        if (a < b) move(a, b, k);
+    }
+
     void rotate(int l, int m, int r) {
         assert(0 <= l && l <= m && m <= r && r <= size());
         if (l == m || m == r) return;
         move(l, m, r - (m - l));
     }
+    template <class L, class Mid, class R>
+    void rotate_relaxed(L l, Mid m, R r) {
+        auto [a, b] = relaxed_range(l, r, size());
+        int c = internal_relaxed_range::endpoint(m, b);
+        rotate(a, max(a, c), b);
+    }
+
     template <class G> int max_right_ok(int l, const G& g) const {
         assert(0 <= l && l <= size());
         S accumulated = A::e();
@@ -627,6 +668,13 @@ public:
         assert(0 <= l && l <= r && r <= size());
         if (l != r) update(root_, l, r, f);
     }
+    template <class L, class R, bool Enabled = Lazy, std::enable_if_t<Enabled && Lazy, int> = 0>
+    void apply_relaxed(L l, R r, const F &f)
+    {
+      auto [a, b] = relaxed_range(l, r, size());
+      if (a < b) apply(a, b, f);
+    }
+
 };
 
 }

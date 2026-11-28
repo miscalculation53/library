@@ -253,14 +253,18 @@ public:
     }
     else
     {
+      assert(ly <= ry);
       int xi = LB(xs, x);
       if (xi == n || xs[xi] != x)
         return M::e();
-      assert(ly <= ry);
       const auto row = levels[0].ys[xi];
       return sparse_2d::range_sum(dss[siz + xi], LB(row, ly), LB(row, ry));
 
     }
+  }
+  S sum_relaxed(I x, I ly, I ry) const
+  {
+    return ly < ry ? sum(x, ly, ry) : M::e();
   }
 
   // [lx, rx) × [ly, ry)
@@ -300,6 +304,10 @@ public:
       return res;
 
     }
+  }
+  S sum_relaxed(I lx, I rx, I ly, I ry) const
+  {
+    return lx < rx && ly < ry ? sum(lx, rx, ly, ry) : M::e();
   }
 
   // すべての点の重み和を求める

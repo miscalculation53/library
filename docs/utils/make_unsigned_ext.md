@@ -11,6 +11,7 @@ $128$ ビット整数に対応した make_singed と make_unsigned
 #include "utils/make_unsigned_ext.hpp"
 
 static_assert(is_same_v<make_unsigned_ext_t<i128>, u128>);
+static_assert(is_same_v<make_signed_ext_t<i128>, i128>);
 static_assert(is_same_v<make_signed_ext_t<u128>, i128>);
 ```
 
@@ -57,7 +58,7 @@ template <class T>
 struct make_signed_ext;
 ```
 
-標準の `make_signed_t<T>` と同様に符号付き型を得る。`u128` に対しては `i128` を返す。
+標準の `make_signed_t<T>` と同様に符号付き型を得る。`i128` と `u128` に対しては `i128` を返す。
 
 ##### 制約
 

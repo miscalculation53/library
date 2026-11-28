@@ -105,30 +105,36 @@ assert(order_mod(g, 17, fac) == 16);
 #### order_mod
 
 ```cpp
-ll order_mod(ll x, ll p, vc<Primepower<ll>> fac)
+template <FactorizationRange F>
+ll order_mod(ll x, ll m, const F &fac)
 ```
 
-$(\mathbb{Z}/p\mathbb{Z})^\times$ の元 $x$ の位数を求める。`fac` には $p-1$ の素因数分解形が入る。
+$(\mathbb{Z}/m\mathbb{Z})^\times$ の元 $x$ の位数を求める。
+`fac` には $\phi(m)$ または $\lambda(m)$ の素因数分解形を渡す。$m$ が素数の場合は $m-1$ の素因数分解形を使える。
+素因数分解形は `vector`、線形篩の範囲、`StoredFactorization` などの範囲として受け取る。
 
 ##### 制約
 
-- $p$ は素数
-- $x \not\equiv 0 \pmod p$
+- $m \geq 2$
+- $\gcd(x,m)=1$
+- `fac` は上記の整数の正しい素因数分解形
 
 ##### 計算量
 
-- $O(\log p \log\log p)$
+- $O(\log m \log\log m)$
 
-ただし、`fac` の前計算に $O(p^{1/4})$ かかることに注意。
+素因数分解形を生成する費用は別途必要。
 
 #### primitive_root
 
 ```cpp
-(1) ll primitive_root(ll p, vc<PrimePower<ll>> fac)
-(2) ll primitive_root_min(ll p, vc<PrimePower<ll>> fac)
+template <FactorizationRange F>
+(1) ll primitive_root(ll p, const F &fac)
+(2) ll primitive_root_min(ll p, const F &fac)
 ```
 
 (1) では $p$ の原始根を $1$ つ求める。(2) では $p$ の最小の原始根を求める。`fac` には $p-1$ の素因数分解形が入る。
+`fac` は `order_mod` と同じ範囲を受け取る。
 
 ##### 制約
 
@@ -140,4 +146,4 @@ $(\mathbb{Z}/p\mathbb{Z})^\times$ の元 $x$ の位数を求める。`fac` に�
 - (2) は、原始根の分布に極端な偏りがないと仮定すれば期待 $O((\log p) (\log\log p)^2)$
   - 実際は最小の原始根が大きめな $p$ があるので、何か $1$ つ欲しいだけなら (1) のほうが高速
 
-ただし、`fac` の前計算に $O(p^{1/4})$ かかることに注意。
+素因数分解形を生成する費用は別途必要。

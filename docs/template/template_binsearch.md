@@ -11,7 +11,7 @@
 
 vc<int> a{1, 3, 3, 7};
 assert(LB(a, 3) == 1 && UB(a, 3) == 3);
-assert(in_cnt(a, 2, 7) == 2);
+assert(range_cnt(a, 2, 7) == 2);
 auto [ok, ng] = binsearch([](ll x) { return x * x <= 30; }, 0, 10);
 assert(ok == 5 && ng == 6);
 auto index = leq_max(a, 2);
@@ -68,7 +68,7 @@ $v$ がソート済みで、後ろの引数がデフォルトの場合、
 (6) U=ll leq_cnt(V v, T val, ...)
 (7) U=ll gt_cnt(V v, T val, ...)
 (8) U=ll geq_cnt(V v, T val, ...)
-(9) U=ll in_cnt(V v, T l, T r, ...)
+(9) U=ll range_cnt(V v, T l, T r, ...)
 ```
 
 - (1), (2), (3), (4)：次の条件を満たす要素の位置を返す。
@@ -159,3 +159,17 @@ $\mathrm{judge}(x)$ の実行にかかる時間を $T$ として
 $\mathrm{judge}(x)$ の実行にかかる時間を $T$ として
 
 - $O(T \log \lvert \mathrm{first} - \alpha \rvert)$
+
+#### 制約を緩めた区間操作
+
+```cpp
+range_cnt_relaxed(v, l, r, comp, proj)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+`range_cnt_relaxed(v, l, r, comp, proj)` は比較順で逆転した区間を `0` とする。端点の順序は `comp` で判定し、値の境界には配列の添字範囲を課さない。通常版 `range_cnt` は `!comp(r, l)` を要求する。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

@@ -204,3 +204,16 @@ template <class G> int min_left_ok(int r, const G& g) const;
 
 - [Ordered Set](https://judge.yosupo.jp/problem/ordered_set)：キーの挿入・削除・順位と前後の要素。
 - [Point Set Range Composite](https://judge.yosupo.jp/problem/point_set_range_composite)：固定キーを用いた、値の変更と非可換な順位区間積。
+
+#### 制約を緩めた区間操作
+
+```cpp
+prod_by_key_relaxed(lo, hi)
+prod_by_order_relaxed(l, r)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

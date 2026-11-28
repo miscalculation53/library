@@ -14,6 +14,8 @@
 //      ノルムの 2 乗 v1^2 + v2^2 が最小のもののひとつ (符号は不定)
 // T は整数、U は T の 2 倍のビット数
 // 初期値の √2 倍が T から溢れないなら正しく動く
+// T: 入力ベクトル a,b と返す最短ベクトル v の各成分の型
+// U: 内積、ノルムの2乗、ベクトルの座標更新に使う中間値の型
 template <class T = ll, class U = larger_int_t<T>>
 pair<T, T> svp2d(const pair<T, T> &a, const pair<T, T> &b)
 {

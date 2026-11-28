@@ -4,6 +4,8 @@
 
 木のオイラーツアー
 
+次数・隣接頂点番号の XOR の構築と葉の削除は [LeafPruning](../graph/leaf_pruning.md) と共通の内部処理を使う。
+
 ## 使用例
 
 ```cpp

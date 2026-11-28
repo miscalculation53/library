@@ -8,7 +8,7 @@
  * @docs docs/math/linalg/linear_basis.md
  */
 
-template <class F, bool Track = false, class Tag = int>
+template <class F, bool Restore = false, class Tag = int>
 class LinearBasis
 {
   template <class, bool, class> friend class LinearBasis;
@@ -21,7 +21,7 @@ public:
   using TagType = Tag;
 
 private:
-  using Coefficient = conditional_t<Track, vc<S>, monostate>;
+  using Coefficient = conditional_t<Restore, vc<S>, monostate>;
   struct Row : TagData
   {
     int pivot;
@@ -31,11 +31,11 @@ private:
     auto dump_data() const
     {
       auto fields = make_tuple(_p_LIBRARY_CPP_DUMP_MEMBER(pivot), _p_LIBRARY_CPP_DUMP_MEMBER(value));
-      if constexpr (tagged && Track)
+      if constexpr (tagged && Restore)
         return tuple_cat(fields, make_tuple(_p_LIBRARY_CPP_DUMP_MEMBER(this->tag), _p_LIBRARY_CPP_DUMP_MEMBER(coefficient)));
       else if constexpr (tagged)
         return tuple_cat(fields, make_tuple(_p_LIBRARY_CPP_DUMP_MEMBER(this->tag)));
-      else if constexpr (Track)
+      else if constexpr (Restore)
         return tuple_cat(fields, make_tuple(_p_LIBRARY_CPP_DUMP_MEMBER(coefficient)));
       else return fields;
     }
@@ -44,6 +44,7 @@ private:
         : TagData(std::move(tag)), pivot(pivot), value(std::move(value)), coefficient(std::move(coefficient)) {}
   };
   int dimension_;
+  bool use_tags_ = false;
   vc<Row> rows_;
   vvc<S> original_;
 
@@ -64,7 +65,7 @@ private:
       S factor = value[row.pivot];
       if (factor == F::e0()) continue;
       subtract(value, row.value, factor, dimension_);
-      if constexpr (Track)
+      if constexpr (Restore)
       {
         if (coefficient)
           for (int i = 0; i < int(row.coefficient.size()); i++)
@@ -74,7 +75,7 @@ private:
     return value;
   }
 
-  optional<vc<S>> coordinates_impl(const vc<S> &value, const StoredTag *threshold) const
+  optional<vc<S>> restore_impl(const vc<S> &value, const StoredTag *threshold) const
   {
     vc<S> coefficient(rank(), F::e0());
     auto residual = eliminate(value, &coefficient, threshold);
@@ -82,20 +83,21 @@ private:
     return coefficient;
   }
 
+  template <bool UseTags>
   bool insert_impl(const vc<S> &value, StoredTag tag)
   {
     assert(int(value.size()) == dimension_);
-    if constexpr (!tagged) if (rank() == dimension_) return false;
+    if constexpr (!UseTags) if (rank() == dimension_) return false;
     vc<S> residual = value;
     Coefficient coefficient;
-    if constexpr (Track)
+    if constexpr (Restore)
     {
       optional<vc<S>> c;
-      if constexpr (tagged)
+      if constexpr (UseTags)
       {
         bool may_swap = any_of(rows_.begin(), rows_.end(), [&](const Row &row) { return row.tag < tag; });
         if (!may_swap && rank() == dimension_) return false;
-        if (may_swap) c = coordinates_impl(value, nullptr);
+        if (may_swap) c = restore_impl(value, nullptr);
       }
       if (c) coefficient = std::move(*c);
       else coefficient.assign(rank() + 1, F::e0()), coefficient.back() = F::e1();
@@ -107,18 +109,18 @@ private:
     {
       if (pivot > at->pivot) continue;
       if (pivot < at->pivot) break;
-      if constexpr (tagged) if (at->tag < tag)
+      if constexpr (UseTags) if (at->tag < tag)
       {
         S inverse = F::inv(residual[pivot]);
         scale(residual, inverse);
-        if constexpr (Track) scale(coefficient, inverse);
+        if constexpr (Restore) scale(coefficient, inverse);
         swap(residual, at->value);
         swap(tag, at->tag);
-        if constexpr (Track) swap(coefficient, at->coefficient);
+        if constexpr (Restore) swap(coefficient, at->coefficient);
       }
       S factor = residual[pivot];
       subtract(residual, at->value, factor, dimension_);
-      if constexpr (Track)
+      if constexpr (Restore)
       {
         if (coefficient.size() < at->coefficient.size()) coefficient.resize(at->coefficient.size(), F::e0());
         subtract(coefficient, at->coefficient, factor, at->coefficient.size());
@@ -128,7 +130,7 @@ private:
     if (pivot == dimension_) return false;
     S inverse = F::inv(residual[pivot]);
     scale(residual, inverse);
-    if constexpr (Track) scale(coefficient, inverse);
+    if constexpr (Restore) scale(coefficient, inverse);
     rows_.emplace(at, pivot, std::move(residual), std::move(coefficient), std::move(tag));
     original_.push_back(value);
     return true;
@@ -141,24 +143,37 @@ public:
     for (const auto &value : vectors) insert(value);
   }
 
-  CPP_DUMP_DEFINE_DATA(dimension_, rows_, original_);
+  CPP_DUMP_DEFINE_DATA(dimension_, use_tags_, rows_, original_);
 
   int dimension() const { return dimension_; }
   int rank() const { return int(rows_.size()); }
   const vvc<S> &basis() const { return original_; }
-  void clear() { rows_.clear(), original_.clear(); }
-  bool insert(const vc<S> &value) { return insert_impl(value, StoredTag{}); }
+  void clear() { rows_.clear(), original_.clear(), use_tags_ = false; }
+  bool insert(const vc<S> &value)
+  {
+    if constexpr (tagged)
+    {
+      if constexpr (!is_trivially_default_constructible_v<StoredTag>) return insert(value, StoredTag{});
+      else if (use_tags_) return insert_impl<true>(value, StoredTag{});
+    }
+    return insert_impl<false>(value, StoredTag{});
+  }
   vc<S> reduce(const vc<S> &value) const { return eliminate(value, nullptr, nullptr); }
   bool contains(const vc<S> &value) const
   {
     auto residual = reduce(value);
     return all_of(residual.begin(), residual.end(), [](const S &x) { return x == F::e0(); });
   }
-  template <bool Enabled = Track, enable_if_t<Enabled && Track, int> = 0>
-  optional<vc<S>> coordinates(const vc<S> &value) const { return coordinates_impl(value, nullptr); }
+  // value を basis() の線形結合で作る係数列を返す。作れなければ nullopt。Restore=true が必要。
+  template <bool Enabled = Restore, enable_if_t<Enabled && Restore, int> = 0>
+  optional<vc<S>> restore(const vc<S> &value) const { return restore_impl(value, nullptr); }
 
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
-  bool insert(const vc<S> &value, StoredTag tag) { return insert_impl(value, std::move(tag)); }
+  bool insert(const vc<S> &value, StoredTag tag)
+  {
+    use_tags_ = true;
+    return insert_impl<true>(value, std::move(tag));
+  }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
   int rank(const StoredTag &threshold) const
   {
@@ -174,28 +189,37 @@ public:
     auto residual = reduce(value, threshold);
     return all_of(residual.begin(), residual.end(), [](const S &x) { return x == F::e0(); });
   }
-  template <bool Enabled = Track && tagged, enable_if_t<Enabled && Track && tagged, int> = 0>
-  optional<vc<S>> coordinates(const vc<S> &value, const StoredTag &threshold) const { return coordinates_impl(value, &threshold); }
+  // tag >= threshold の線形包への所属を判定し、basis() に対する係数を返す。作れなければ nullopt。
+  template <bool Enabled = Restore && tagged, enable_if_t<Enabled && Restore && tagged, int> = 0>
+  optional<vc<S>> restore(const vc<S> &value, const StoredTag &threshold) const { return restore_impl(value, &threshold); }
   template <bool Enabled = tagged, enable_if_t<Enabled && tagged, int> = 0>
-  LinearBasis<F, Track, void> basis(const StoredTag &threshold) const
+  LinearBasis<F, Restore, void> basis(const StoredTag &threshold) const
   {
-    LinearBasis<F, Track, void> result(dimension_);
+    LinearBasis<F, Restore, void> result(dimension_);
     for (const auto &row : rows_) if (row.accepts(&threshold)) result.insert(row.value);
     return result;
   }
 
-  template <bool OtherTrack>
-  void merge(const LinearBasis<F, OtherTrack, Tag> &other)
+  template <bool OtherRestore>
+  void merge(const LinearBasis<F, OtherRestore, Tag> &other)
   {
     assert(dimension_ == other.dimension());
-    if constexpr (Track == OtherTrack) if (this == &other) return;
+    if constexpr (Restore == OtherRestore) if (this == &other) return;
     if constexpr (tagged)
-      for (const auto &row : other.rows_) insert(row.value, row.tag);
+      for (const auto &row : other.rows_)
+      {
+        if constexpr (is_default_constructible_v<StoredTag>)
+        {
+          if (other.use_tags_) insert(row.value, row.tag);
+          else insert(row.value);
+        }
+        else insert(row.value, row.tag);
+      }
     else for (const auto &value : other.basis()) insert(value);
   }
 
-  template <bool OtherTrack>
-  LinearBasis intersection(const LinearBasis<F, OtherTrack, Tag> &other) const
+  template <bool OtherRestore>
+  LinearBasis intersection(const LinearBasis<F, OtherRestore, Tag> &other) const
   {
     assert(dimension_ == other.dimension());
     LinearBasis<F, true, void> work(dimension_);
@@ -215,7 +239,7 @@ public:
     bool seen[2]{};
     for (const auto &entry : entries)
     {
-      auto coefficient = seen[!entry.left] ? work.coordinates(*entry.value) : nullopt;
+      auto coefficient = seen[!entry.left] ? work.restore(*entry.value) : nullopt;
       seen[entry.left] = true;
       if (!coefficient) work.insert(*entry.value), left.push_back(entry.left);
       else
@@ -232,13 +256,13 @@ public:
     return result;
   }
 
-  template <bool OtherTrack>
-  LinearBasis operator|(const LinearBasis<F, OtherTrack, Tag> &other) const
+  template <bool OtherRestore>
+  LinearBasis operator|(const LinearBasis<F, OtherRestore, Tag> &other) const
   {
     auto result = *this;
     result.merge(other);
     return result;
   }
-  template <bool OtherTrack>
-  LinearBasis operator&(const LinearBasis<F, OtherTrack, Tag> &other) const { return intersection(other); }
+  template <bool OtherRestore>
+  LinearBasis operator&(const LinearBasis<F, OtherRestore, Tag> &other) const { return intersection(other); }
 };

@@ -14,7 +14,7 @@ class ProjectSelectionProblem
   static_assert(is_integral_ext<Cost> && is_signed_ext<Cost>);
   using Unsigned = make_unsigned_ext_t<Cost>;
 
-  template <class T, T> friend class K_ProjectSelectionProblem;
+  template <class T> friend class K_ProjectSelectionProblem;
 
   struct Arc
   {
@@ -204,7 +204,7 @@ public:
   }
 };
 
-template <class Cost, Cost = Cost(0)>
+template <class Cost>
 class K_ProjectSelectionProblem
 {
   using Binary = ProjectSelectionProblem<Cost>;

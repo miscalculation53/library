@@ -1,132 +1,114 @@
-このドキュメントには AI による作成・変更が含まれている可能性があります。
+このドキュメントには AI による作成・変更が含まれています。
 
 ## 概要
 
-整数係数の閉半平面 $a_i x+b_i y+c_i\leq 0$ を追加し、その共通部分を求める。境界が垂直な場合も同じ形式で扱える。
+整数係数の閉半平面 $a_i x+b_i y+c_i\leq0$ を追加し、その共通部分を [ConvexPolyhedron2D](../geometry/convex_polyhedron_2d.md) として取得する。空集合・一点・線分・直線・半直線・全平面に対応する。
 
-境界線に方向 $(-b_i,a_i)$ を与えると、残す半平面は境界線の左側になる。境界線を整数の外積で偏角順に並べ、新しい半平面の外側にある両端の交点を deque から取り除く。平行判定、同方向の制約の強弱、交点の内外判定、共通部分が内部を持つかの判定には浮動小数点数や `eps` を使わない。
-
-共通部分が空・非有界・有界のいずれかを返す。非有界性を判定するため、内部では $[-\mathrm{infty},\mathrm{infty}]^2$ との共通部分を計算する。結果に残った内部枠の辺は公開しない。
-
-有限頂点 $(x,y)$ は、それぞれ `Rational<Calc>` として厳密に返す。途中で除算や約分は行わない。
+有界領域の頂点列、有界性、境界半平面の ID も取得できる。
 
 ## 使用例
 
 ```cpp
-HalfPlaneIntersection<ll> hpi;
-hpi.add(1, 0, -3);   // x <= 3, id = 0
-hpi.add(-1, 0, -2);  // x >= -2, id = 1
-hpi.add(0, 1, -5);   // y <= 5, id = 2
-hpi.add(0, -1, -4);  // y >= -4, id = 3
+#include "convex/halfplane_intersection.hpp"
 
-auto res = hpi.intersection();
-if (res.status == decltype(hpi)::Status::Bounded)
-  for (auto [x, y] : res.vertices) answer.eb(x, y);
+HalfPlaneIntersection<ll> hpi;
+hpi.add(1, 0, -3);  // x <= 3
+hpi.add(-1, 0, -2); // x >= -2
+assert(!hpi.is_bounded());
+assert(hpi.polyhedron().minimize(1, 0)->first == Rational<i128>(-2));
+hpi.add(0, 1, -5);  // y <= 5
+hpi.add(0, -1, -4); // y >= -4
+assert(hpi.polygon().size() == 4);
+assert(hpi.boundary_ids().size() == 4);
 ```
 
 ## 詳細なドキュメント
 
-### HalfPlaneIntersection
+### 型・コンストラクタ
 
 ```cpp
-template <class T = ll, class Calc = larger_int_t<larger_int_t<T>>>
-struct HalfPlaneIntersection
+template<class T = ll, class Calc = larger_int_t<T>>
+struct HalfPlaneIntersection;
+using Polyhedron = ConvexPolyhedron2D<T, Calc>;
+using HalfPlane = HalfPlane2D<T>;
+using Fraction = Rational<Calc>;
+using Point = ::Point<Fraction>;
+
+HalfPlaneIntersection();
 ```
 
-#### コンストラクタ
+`T` は入力係数、`Calc` は保存する境界係数と法線の行列式を計算する型。既定の座標型は `Rational<Calc>`。両方とも符号付き整数型を使う。既定の `Calc` は `larger_int_t<T>` で、`int` に対して `ll`、`ll` に対して `i128`。拡張の上限は `i128`。
+
+全平面から始める。
+
+整数化した法線の各成分の絶対値上限を $D\geq1$、定数項の上限を $E\geq1$ とすると、構築・分類には $\max(2D^2,E)$ が `Calc` に収まれば十分。全係数が絶対値 $H\geq1$ 以下なら $2H^2$ を使える。頂点を座標へ変換するときは、出力型に分子・分母が収まること。分子は $2DE$、分母は $2D^2$ を上界に使える。
+
+### add・clear
 
 ```cpp
-HalfPlaneIntersection(T infty = default_infty<T>())
+void add(T a, T b, T c);
+void add(T a, T b, T c, int id);
+void clear();
 ```
 
-空の Half-Plane Intersection を構築する。`infty` は非有界判定用の内部の枠に使う。
-
-省略時は整数型 `T` の[既定の無限大](../utils/default_infty.md)を使う。`ll` では `INF`、`int` では `(1 << 30) - 1` になる。枠の大きさを明示した場合はその値を使う。
-
-##### 制約
-
-- `T`, `Calc` は符号つき整数型
-- 既定の `Calc` は、内外判定に3係数分の積が現れるため `larger_int_t` を2回適用した型
-- `infty > 0`
-- `infty` は、共通部分を内部の正方形で切ったときに元の境界がすべて現れ、すべての有限頂点が枠の内部に入るほど十分大きい
+$ax+by+c\leq0$ を追加する。ID 省略時は `clear()` 以降の追加順。定数制約も受け付ける。`clear()` は半平面と取得結果を消去し、自動採番を0へ戻す。
 
 ##### 計算量
 
-- $O(1)$
+- 追加：償却 $O(1)$。計算済み結果の破棄費用を加える
+- 消去：$O(N+V)$
 
-#### HalfPlane・Point・Status・Result
+### polyhedron・分類
 
 ```cpp
-using Fraction = Rational<Calc>;
+const Polyhedron& polyhedron() const;
+bool empty() const;
+bool is_bounded() const;
+```
 
-struct HalfPlane {
-  T a, b, c;
-  int id;
-};
+共通部分とその分類を返す。空集合・一点・線分は有界、直線・半直線は非有界として扱う。取得関数は `const` オブジェクトにも使える。
 
-struct Point {
-  Fraction x, y;
-};
+##### 計算量
 
-enum class Status {
-  Empty,
-  Unbounded,
-  Bounded,
-};
+以下では半平面数を $N$、境界の大きさを $V$、整数の大きさの上限を $G$ とする。
 
+- 初回の構築：共通に $O(N\log N+N\log G)$
+- 分類の初回取得：さらに $O(V\log G)$
+- 計算済みなら $O(1)$
+
+### polygon・boundary_ids
+
+```cpp
+const vector<Point>& polygon() const;
+template<class Coordinate> Polygon<Coordinate> polygon() const;
+const vector<int>& boundary_ids() const;
+```
+
+`polygon()` は有界な領域の反時計回りの頂点列を返す。型を指定した `polygon<Coordinate>()` は、その座標型へ変換してコピーを返す。一点・線分・空集合は1点・両端の2点・空配列となる。
+
+非有界な可能性がある領域には `polyhedron().polygon()` を使える。非有界は `nullopt`、空集合は値ありの空配列となる。
+
+`boundary_ids()` は境界半平面の ID を、方向 $(-b,a)$ の偏角順に返す。同方向は最も強い制約を1つ選ぶ。次元1以下では領域に接する制約も含む。
+
+##### 計算量
+
+- 領域が未構築ならその費用を加える
+- 頂点列の初回取得：$O(V\log G)$
+- ID の初回取得：次元2で $O(V\log G)$、次元1以下で $O(N\log N+N\log G)$
+- 取得済みなら $O(1)$
+
+### intersection
+
+```cpp
+enum class Status { Empty, Unbounded, Bounded };
 struct Result {
   Status status;
-  vc<HalfPlane> boundaries;
-  vc<Point> vertices;
+  vector<HalfPlane> boundaries;
+  vector<Point> vertices;
 };
+Result intersection() const;
 ```
 
-`HalfPlane` は閉半平面 $ax+by+c\leq 0$ と識別用の `id` を保持する。
+領域の分類・境界半平面・有限頂点をコピーして返す。有限頂点は境界順で、半直線は端点の1点、直線・帯・半平面・全平面は空配列となる。取得費用に加えてコピー $O(N+V)$。
 
-`boundaries` は共通部分の境界に残る、内部枠を除いた半平面を境界方向の偏角順に保持する。同じ向きの境界では最も強い制約だけが残る。
-
-`status == Bounded` のとき、`vertices` は共通部分の頂点を反時計回りに保持する。`status == Unbounded` のときは、隣接する元の境界線同士から得られる有限頂点だけを同じ順序で保持する。
-
-#### add
-
-```cpp
-void add(T a, T b, T c)
-void add(T a, T b, T c, int id)
-```
-
-閉半平面 $ax+by+c\leq 0$ を追加する。`id` を省略した場合は、`clear` 以降の追加順を0始まりで自動採番する。明示指定した追加も追加順には数える。`id` の重複は許す。
-
-$a=b=0$ の場合、$c\leq 0$ なら制約を無視し、$c>0$ なら共通部分は空になる。
-
-##### 計算量
-
-- $O(1)$
-
-#### intersection
-
-```cpp
-Result intersection()
-```
-
-追加した半平面の共通部分を求める。何度呼んでもよく、半平面を追加した後に再び呼ぶこともできる。
-
-##### 制約
-
-- 共通部分は空、または内部を持つ。点・線分・直線だけからなる共通部分は `Empty` として扱う
-- 行列式、交点の内外判定に現れる積と和が `Calc` の範囲に収まる
-
-##### 計算量
-
-- 半平面の個数を $N$ として $O(N\log N)$
-
-#### clear
-
-```cpp
-void clear()
-```
-
-すべての半平面を消去し、自動採番を0に戻す。
-
-##### 計算量
-
-- $O(N)$
+取得した参照は、`add()`・`clear()`・代入・ムーブ・破棄まで有効。

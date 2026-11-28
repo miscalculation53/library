@@ -26,7 +26,11 @@ public:
     CPP_DUMP_DEFINE_DATA(rectangles);
 
     void rectangle_add(T lx, T rx, T ly, T ry) {
+        assert(!(rx < lx) && !(ry < ly));
         rectangles.push_back({lx, rx, ly, ry});
+    }
+    void rectangle_add_relaxed(T lx, T rx, T ly, T ry) {
+        if (lx < rx && ly < ry) rectangle_add(lx, rx, ly, ry);
     }
 
     T run() {

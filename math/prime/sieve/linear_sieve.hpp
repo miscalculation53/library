@@ -53,6 +53,46 @@ public:
     Iterator end() const { return Iterator(count_); }
   };
 
+  template <class P = int>
+  class FactorRange
+#if __cplusplus >= 202002L
+    : public ranges::view_interface<FactorRange<P>>
+#endif
+  {
+    friend struct LinearSieve;
+    int value_ = 1;
+    explicit FactorRange(int value) : value_(value) {}
+
+  public:
+    class Iterator
+    {
+      friend class FactorRange;
+      int remaining_ = 1;
+      explicit Iterator(int remaining) : remaining_(remaining) {}
+
+    public:
+      using iterator_category = internal::factorization_multipass_iterator_tag;
+      using iterator_concept = forward_iterator_tag;
+      using value_type = PrimePower<P>;
+      using difference_type = ptrdiff_t;
+      using pointer = void;
+      using reference = value_type;
+      Iterator() = default;
+      CPP_DUMP_DEFINE_DATA(remaining_);
+      value_type operator*() const { return PrimePower<P>(lpf_[remaining_]); }
+      Iterator &operator++() { remaining_ /= lpf_[remaining_].pe; return *this; }
+      Iterator operator++(int) { auto old = *this; ++*this; return old; }
+      bool operator==(const Iterator &other) const { return remaining_ == other.remaining_; }
+      bool operator!=(const Iterator &other) const { return !(*this == other); }
+    };
+
+    FactorRange() = default;
+    bool empty() const { return value_ == 1; }
+    Iterator begin() const { return Iterator(value_); }
+    Iterator end() const { return Iterator(1); }
+    operator vc<PrimePower<P>>() const { return internal::factorization_vector<P>(*this); }
+  };
+
   // limit 以下の素数を昇順に
   template <class P = ll>
   static PrimeRange<P> primes(int limit)
@@ -119,20 +159,19 @@ public:
   }
 
   // 計算量: O(n の素因数の種類数) = O(log n / loglog n)
+  // 上記は全体の列挙時間。篩の拡張を除く範囲の生成は O(1)。
   template <class P = int>
-  static vc<PrimePower<P>> factorize(int n)
+  static FactorRange<P> factorize(int n)
   {
     assert(n >= 1);
     reserve(n);
-    vc<PrimePower<P>> res;
-    while (n > 1)
-    {
-      res.eb(lpf_[n]);
-      n /= lpf_[n].pe;
-    }
-    return res;
+    return FactorRange<P>(n);
   }
 };
+#if __cplusplus >= 202002L
+template <class P>
+inline constexpr bool ranges::enable_borrowed_range<LinearSieve::FactorRange<P>> = true;
+#endif
 vc<PrimePower<int>> LinearSieve::lpf_{};
 int LinearSieve::n{};
 vc<int> LinearSieve::primes_{};

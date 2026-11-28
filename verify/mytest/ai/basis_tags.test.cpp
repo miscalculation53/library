@@ -4,11 +4,11 @@
 #include "math/linalg/linear_basis.hpp"
 #include "math/linalg/matrix.hpp"
 
-template <class V, bool Track = false, class Encode>
+template <class V, bool Restore = false, class Encode>
 void check_sequence(int dimension, const vc<pair<int, int>> &input, const Encode &encode,
                     bool all_queries)
 {
-  XorBasis<V, Track> basis(dimension);
+  XorBasis<V, Restore> basis(dimension);
   vc<pair<V, int>> inserted;
   const V zero = encode(0);
   auto enumerate = [&](int threshold)
@@ -35,8 +35,8 @@ void check_sequence(int dimension, const vc<pair<int, int>> &input, const Encode
         assert(basis.kth(k, zero, threshold) == optional<V>(ordered[k]));
       assert(!basis.kth(-1, zero, threshold));
       assert(!basis.kth(ull(ordered.size()), zero, threshold));
-      assert(basis.min_xor(zero, threshold) == zero);
-      assert(basis.max_xor(zero, threshold) == *span.rbegin());
+      assert(basis.min_element(zero, threshold) == zero);
+      assert(basis.max_element(zero, threshold) == *span.rbegin());
       const auto extracted = basis.basis(threshold);
       assert(extracted.dimension() == dimension && extracted.rank() == expected_rank);
       const int limit = all_queries ? 64 : 8;
@@ -59,12 +59,17 @@ void check_sequence(int dimension, const vc<pair<int, int>> &input, const Encode
         const V key = encode((code * 13 + threshold + 64) & 63);
         auto at = lower_bound(affine.begin(), affine.end(), key);
         auto after = upper_bound(affine.begin(), affine.end(), key);
-        assert(basis.template order_of_key<ull>(key, value, threshold) == ull(at - affine.begin()));
-        assert(basis.predecessor(key, value, threshold) == (after == affine.begin() ? nullopt : optional<V>(*prev(after))));
-        assert(basis.predecessor_strict(key, value, threshold) == (at == affine.begin() ? nullopt : optional<V>(*prev(at))));
-        if constexpr (Track)
+        assert(basis.template lt_cnt<ull>(key, value, threshold) == ull(at - affine.begin()));
+        assert(basis.template leq_cnt<ull>(key, value, threshold) == ull(after - affine.begin()));
+        assert(basis.template geq_cnt<ull>(key, value, threshold) == ull(affine.end() - at));
+        assert(basis.template gt_cnt<ull>(key, value, threshold) == ull(affine.end() - after));
+        assert(basis.leq_max(key, value, threshold) == (after == affine.begin() ? nullopt : optional<V>(*prev(after))));
+        assert(basis.lt_max(key, value, threshold) == (at == affine.begin() ? nullopt : optional<V>(*prev(at))));
+        assert(basis.geq_min(key, value, threshold) == (at == affine.end() ? nullopt : optional<V>(*at)));
+        assert(basis.gt_min(key, value, threshold) == (after == affine.end() ? nullopt : optional<V>(*after)));
+        if constexpr (Restore)
         {
-          auto c = basis.coordinates(value, threshold);
+          auto c = basis.restore(value, threshold);
           assert(bool(c) == bool(span.count(value)));
           if (c)
           {
@@ -75,12 +80,12 @@ void check_sequence(int dimension, const vc<pair<int, int>> &input, const Encode
           }
         }
         assert(basis.reduce(value, threshold) == expected_min);
-        assert(basis.min_xor(value, threshold) == expected_min);
-        assert(basis.max_xor(value, threshold) == expected_max);
+        assert(basis.min_element(value, threshold) == expected_min);
+        assert(basis.max_element(value, threshold) == expected_max);
         assert(basis.contains(value, threshold) == bool(span.count(value)));
         assert(extracted.contains(value) == bool(span.count(value)));
-        assert(extracted.min_xor(value) == expected_min);
-        assert(extracted.max_xor(value) == expected_max);
+        assert(extracted.min_element(value) == expected_min);
+        assert(extracted.max_element(value) == expected_max);
       }
     }
     int expected_rank = 0;
@@ -93,7 +98,7 @@ void check_sequence(int dimension, const vc<pair<int, int>> &input, const Encode
   {
     const V value = encode(code);
     const auto old_span = enumerate(-5);
-    const bool increased = basis.insert(value, tag);
+    const bool increased = tag == 0 ? basis.insert(value) : basis.insert(value, tag);
     assert(increased == !bool(old_span.count(value)));
     inserted.emplace_back(value, tag);
     check();
@@ -101,15 +106,15 @@ void check_sequence(int dimension, const vc<pair<int, int>> &input, const Encode
     auto moved = std::move(copied);
     assert(moved.rank() == basis.rank());
     for (int threshold = -5; threshold <= 5; threshold++)
-      assert(moved.max_xor(zero, threshold) == basis.max_xor(zero, threshold));
+      assert(moved.max_element(zero, threshold) == basis.max_element(zero, threshold));
   }
   basis.clear();
   assert(basis.rank() == 0 && basis.dimension() == dimension);
-  assert(basis.rank(-100) == 0 && basis.max_xor(zero, -100) == zero);
+  assert(basis.rank(-100) == 0 && basis.max_element(zero, -100) == zero);
   assert(!basis.insert(zero, 100));
 }
 
-template <class V, bool Track = false, class Encode>
+template <class V, bool Restore = false, class Encode>
 void random_sequences(int dimension, const Encode &encode, int trials)
 {
   mt19937 rng(202611023);
@@ -117,15 +122,15 @@ void random_sequences(int dimension, const Encode &encode, int trials)
   {
     vc<pair<int, int>> input;
     for (int i = 0; i < 12; i++) input.emplace_back(rng() % 64, int(rng() % 7) - 3);
-    check_sequence<V, Track>(dimension, input, encode, trial < 3);
+    check_sequence<V, Restore>(dimension, input, encode, trial < 3);
     if (trial < 5)
     {
       stable_sort(ALL(input), [](const auto &a, const auto &b) { return a.second < b.second; });
-      check_sequence<V, Track>(dimension, input, encode, false);
+      check_sequence<V, Restore>(dimension, input, encode, false);
       reverse(ALL(input));
-      check_sequence<V, Track>(dimension, input, encode, false);
+      check_sequence<V, Restore>(dimension, input, encode, false);
       for (auto &p : input) p.second = -1;
-      check_sequence<V, Track>(dimension, input, encode, false);
+      check_sequence<V, Restore>(dimension, input, encode, false);
     }
   }
 }
@@ -177,10 +182,10 @@ void dynamic_cases()
     assert(full.insert(value, i));
   }
   assert(full.rank() == 300 && full.rank(149) == 151);
-  auto maximum = full.max_xor(DynamicBitset(300), 149);
+  auto maximum = full.max_element(DynamicBitset(300), 149);
   for (int i = 0; i < 300; i++) assert(maximum.test(i) == (i >= 149));
   auto extracted = full.basis(149);
-  assert(extracted.rank() == 151 && extracted.max_xor() == maximum);
+  assert(extracted.rank() == 151 && extracted.max_element() == maximum);
   for (int i = 0; i < 300; i++)
   {
     DynamicBitset value(300);
@@ -191,7 +196,7 @@ void dynamic_cases()
   assert(full.rank(400) == 101);
   XorBasis<DynamicBitset> empty;
   assert(!empty.insert(DynamicBitset(0), 0));
-  assert(empty.max_xor(DynamicBitset(0), 0).size() == 0);
+  assert(empty.max_element(DynamicBitset(0), 0).size() == 0);
 }
 
 struct OrderedTag
@@ -201,16 +206,54 @@ struct OrderedTag
   friend bool operator<(const OrderedTag &a, const OrderedTag &b) { return a.value < b.value; }
 };
 
-template <uint P, bool Track>
+struct DefaultTag
+{
+  inline static int next = 0;
+  int value;
+  DefaultTag() : value(++next) {}
+  explicit DefaultTag(int value) : value(value) {}
+  friend bool operator<(const DefaultTag &a, const DefaultTag &b) { return a.value < b.value; }
+  CPP_DUMP_DEFINE_DATA(value);
+};
+
+void default_tags()
+{
+  DefaultTag::next = 0;
+  XorBasis<ull, true, DefaultTag> basis(2), merged(2);
+  assert(basis.insert(1) && basis.insert(2) && !basis.insert(3));
+  assert(DefaultTag::next == 3);
+  assert(basis.rank(DefaultTag(3)) == 1);
+  assert(basis.contains(3, DefaultTag(3)) && !basis.contains(1, DefaultTag(3)));
+  assert(basis.restore(3, DefaultTag(3)) == optional<ull>(3));
+  merged.merge(basis);
+  assert(DefaultTag::next == 3);
+  for (int tag = 0; tag <= 4; tag++)
+    for (ull value = 0; value < 4; value++)
+      assert(merged.contains(value, DefaultTag(tag)) == basis.contains(value, DefaultTag(tag)));
+
+  DefaultTag::next = 0;
+  using F = FieldAddSubMulDiv<modint998244353>;
+  LinearBasis<F, true, DefaultTag> linear(2), other(2);
+  assert(linear.insert({1, 0}) && linear.insert({0, 1}) && !linear.insert({1, 1}));
+  assert(DefaultTag::next == 3 && linear.rank(DefaultTag(3)) == 1);
+  assert(linear.contains({1, 1}, DefaultTag(3)) && !linear.contains({1, 0}, DefaultTag(3)));
+  assert(linear.restore({1, 1}, DefaultTag(3)) == optional<vc<modint998244353>>(vc<modint998244353>{1, 1}));
+  other.merge(linear);
+  assert(DefaultTag::next == 3);
+  for (int tag = 0; tag <= 4; tag++)
+    assert(other.rank(DefaultTag(tag)) == linear.rank(DefaultTag(tag)));
+}
+
+template <uint P, bool Restore>
 void linear_tags()
 {
   using S = static_modint32<P>;
   using F = FieldAddSubMulDiv<S>;
-  mt19937 rng(2026110401 + P + Track);
+  mt19937 rng(2026110401 + P + Restore);
   for (int trial = 0; trial < 50; trial++)
   {
     int d = rng() % 5;
-    LinearBasis<F, Track> basis(d), other(d);
+    LinearBasis<F, Restore> basis(d), other(d);
     vvc<S> input, other_input, originals;
     vc<int> tags, other_tags;
     auto plain = [&](const vvc<S> &values, const vc<int> &t, int threshold)
@@ -225,7 +268,7 @@ void linear_tags()
       for (auto &x : value) x = rng() % P;
       int tag = int(rng() % 7) - 3;
       bool independent = !basis.contains(value);
-      assert(basis.insert(value, tag) == independent);
+      assert((tag == 0 ? basis.insert(value) : basis.insert(value, tag)) == independent);
       if (independent) originals.push_back(value);
       assert(basis.basis() == originals);
       input.push_back(value), tags.push_back(tag);
@@ -245,9 +288,9 @@ void linear_tags()
           assert(selected.contains(query) == expected.contains(query));
           auto residual = basis.reduce(query, threshold);
           assert(basis.reduce(residual, threshold) == residual);
-          if constexpr (Track)
+          if constexpr (Restore)
           {
-            auto c = basis.coordinates(query, threshold);
+            auto c = basis.restore(query, threshold);
             assert(bool(c) == expected.contains(query));
             if (c)
             {
@@ -279,7 +322,7 @@ void linear_tags()
     for (int threshold = -4; threshold <= 4; threshold++) assert(moved.rank(threshold) == basis.rank(threshold));
     basis.clear();
     assert(basis.rank() == 0 && basis.rank(0) == 0);
-    if constexpr (Track) assert(basis.coordinates(vc<S>(d), 0) == optional<vc<S>>(vc<S>{}));
+    if constexpr (Restore) assert(basis.restore(vc<S>(d), 0) == optional<vc<S>>(vc<S>{}));
   }
 }
 
@@ -311,7 +354,12 @@ void wide_tagged()
   for (int i = 127; i >= 0; i--) basis.insert(u128(1) << i, u128(i));
   const u128 all = ~u128(0);
   assert(basis.kth(all, u128(0), u128(0)) == optional<u128>(all));
-  assert(basis.order_of_key<u128>(all, u128(0), u128(0)) == all);
+  assert(basis.lt_cnt<u128>(all, u128(0), u128(0)) == all);
+  assert(basis.geq_min(all, u128(0), u128(0)) == optional<u128>(all));
+  assert(!basis.gt_min(all, u128(0), u128(0)));
+  assert(basis.leq_cnt<u128>(all - 1, u128(0), u128(0)) == all);
+  assert(basis.geq_cnt<u128>(u128(1), u128(0), u128(0)) == all);
+  assert(basis.gt_cnt<u128>(u128(0), u128(0), u128(0)) == all);
   XorBasis<DynamicBitset, true> dynamic(193);
   for (int i = 0; i < 193; i++)
   {
@@ -323,13 +371,18 @@ void wide_tagged()
   DynamicBitset high(193); high.set(192);
   assert(dynamic.kth(5ULL, high, 0) == optional<DynamicBitset>(expected));
   DynamicBitset max(193); max.set_range(0, 193);
-  assert(dynamic.predecessor(max, DynamicBitset(193), 0) == optional<DynamicBitset>(max));
+  assert(dynamic.leq_max(max, DynamicBitset(193), 0) == optional<DynamicBitset>(max));
+  assert(dynamic.geq_min(max, DynamicBitset(193), 0) == optional<DynamicBitset>(max));
+  assert(!dynamic.gt_min(max, DynamicBitset(193), 0));
   expected.reset(0).reset(2).set(190);
-  assert(dynamic.coordinates(expected, 190));
+  assert(dynamic.restore(expected, 190));
 }
 
 int main()
 {
+  default_tags();
+  check_sequence<ull, true>(6, {{1, 0}, {2, 0}, {3, 2}, {4, -1}, {4, 0}, {3, 0}, {1, -3}},
+                            [](int value) { return ull(value); }, true);
   linear_tags<2, false>();
   linear_tags<2, true>();
   linear_tags<3, false>();
@@ -347,7 +400,7 @@ int main()
   assert(tagged.insert(2, OrderedTag(1)));
   assert(!tagged.insert(1, OrderedTag(5)));
   assert(tagged.rank(OrderedTag(4)) == 1);
-  assert(tagged.max_xor(0ULL, OrderedTag(4)) == 1);
+  assert(tagged.max_element(0ULL, OrderedTag(4)) == 1);
   tagged.clear();
   assert(tagged.rank() == 0);
   using F = FieldAddSubMulDiv<modint998244353>;
@@ -356,7 +409,7 @@ int main()
   assert(linear.insert({0, 1}, OrderedTag(1)));
   assert(!linear.insert({2, 3}, OrderedTag(5)));
   assert(linear.contains({2, 3}, OrderedTag(5)));
-  assert(linear.coordinates({2, 3}, OrderedTag(5)) == optional<vc<modint998244353>>(vc<modint998244353>{2, 3}));
+  assert(linear.restore({2, 3}, OrderedTag(5)) == optional<vc<modint998244353>>(vc<modint998244353>{2, 3}));
   other.insert({2, 3}, OrderedTag(7));
   auto common = linear & other;
   assert(common.rank(OrderedTag(5)) == 1 && common.rank(OrderedTag(6)) == 0);

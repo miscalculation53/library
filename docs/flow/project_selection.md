@@ -145,7 +145,7 @@ optional<pair<Cost, vc<int>>> solve() const;
 #### コンストラクタ
 
 ```cpp
-template <class Cost, Cost = Cost(0)> class K_ProjectSelectionProblem;
+template <class Cost> class K_ProjectSelectionProblem;
 K_ProjectSelectionProblem();
 template <class I = int> K_ProjectSelectionProblem(int n, const vc<I> &ks);
 template <class F> K_ProjectSelectionProblem(int n, const F &count);
@@ -153,7 +153,7 @@ template <class F> K_ProjectSelectionProblem(int n, const F &count);
 
 $n$ 個の整数変数を用意し、変数 $i$ の値域を $[0,k_i)$ とする。`ks[i]` または `count(i)` で $k_i$ を指定する。既定コンストラクタでは $n=0$。
 
-第2テンプレート引数は旧版との互換用。順序制約に必要な容量は追加した関数から自動で決まる。
+順序制約に必要な容量は追加した関数から自動で決まる。
 
 ##### 制約
 

@@ -26,7 +26,7 @@ for (auto [value, indices] : grp)
   for (auto i : indices) { /* a[i] == value */ }
 }
 auto is = grp.idxs(10000000000LL); // {0, 2}
-ll count = grp.in_cnt(10000000000LL, 1, 4); // 1
+ll count = grp.range_cnt(10000000000LL, 1, 4); // 1
 
 vc<int> ids = {0, 2, 2, 5};
 GroupIndexRaw dense(ids);
@@ -99,7 +99,7 @@ $a_i = \mathrm{val}$ である添字 $i$ を昇順に並べた、読み取り専
 (6) I leq_cnt(const T& val, int i) const
 (7) I gt_cnt(const T& val, int i) const
 (8) I geq_cnt(const T& val, int i) const
-(9) I in_cnt(const T& val, int l, int r) const
+(9) I range_cnt(const T& val, int l, int r) const
 ```
 
 それぞれ次の値を返す。
@@ -192,3 +192,17 @@ vvc<I> to_vv() const
 - `to_csr()`：$O(1)$
 - `to_vv()`、圧縮版：$O(n+k)$
 - `to_vv()`、非圧縮版：$O(n+m)$
+
+#### 制約を緩めた区間操作
+
+```cpp
+range_cnt_relaxed(val, l, r)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+`range_cnt_relaxed(val, l, r)` は逆転区間で `0` を返す。通常版と同じく負の境界や元の配列長を超える境界も検索境界として受け取れる。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。
