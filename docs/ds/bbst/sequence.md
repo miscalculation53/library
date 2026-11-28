@@ -220,3 +220,22 @@ template <class G> int min_left_ok(int r, const G& g) const;
 ### 対応する問題
 
 - [Cut in Queue](https://yukicoder.me/problems/no/3167)：値に対応するハンドルから挿入位置を取得し、先頭削除と第 $k$ 要素の取得を行う。
+
+#### 制約を緩めた区間操作
+
+```cpp
+erase_relaxed(l, r)
+extract_relaxed(l, r)
+move_relaxed(l, r, k)
+prod_relaxed(l, r)
+reverse_relaxed(l, r)
+rotate_relaxed(l, m, r)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+`extract_relaxed` は共通部分を切り出し、空区間なら空の列を返す。`move_relaxed` の `k` は切り出し後の列上の挿入位置とし、通常版と同じ範囲を要求する。`rotate_relaxed` は中央の境界 `m` も正規化後の区間内へ切り詰める。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

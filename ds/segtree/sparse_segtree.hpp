@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "internal_sparse_point_fold.hpp"
 
 /**
@@ -50,14 +52,29 @@ public:
         }
         return fallback->prod(l, r);
     }
+    template <class L, class R>
+    S prod_relaxed(L l, R r) const
+    {
+      auto [a, b] = relaxed_range(l, r, n);
+      return a == b ? M::e() : prod(a, b);
+    }
+
     S all_prod() const { return fast ? fast->all_prod() : fallback->all_prod(); }
     // i = l, ..., r-1 について x ← apply(x, get(i))
     template <class X, class F>
     X prod_apply(ll l, ll r, X x, F&& apply) const {
         assert(0 <= l && l <= r && r <= n);
-        if (fast) return fast->prod_apply(l, r, std::move(x), apply);
-        return fallback->prod_apply(l, r, std::move(x), apply);
+        if (fast) return fast->template prod_apply<X>(l, r, std::forward<X>(x), apply);
+        return fallback->template prod_apply<X>(l, r, std::forward<X>(x), apply);
     }
+    template <class X, class L, class R, class G>
+    X prod_apply_relaxed(L l, R r, X x, G &&apply) const
+    {
+      auto [a, b] = relaxed_range(l, r, n);
+      if (a == b) return x;
+      return prod_apply<X>(a, b, std::forward<X>(x), apply);
+    }
+
     template <class G>
     ll max_right_ok(ll l, const G& g) const {
         if (fast) {

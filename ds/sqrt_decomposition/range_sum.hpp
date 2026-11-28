@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -71,7 +73,6 @@ public:
     }
     const int bl = l / B + (l % B != 0);
     const int br = r == n ? n / B + (n % B != 0) : r / B;
-    // 可換性を使って 4 本に分け、演算の依存を短くする。
     S s0 = G::e(), s1 = G::e(), s2 = G::e(), s3 = G::e();
     auto fold = [&](const vc<S> &v, int a, int b)
     {
@@ -92,6 +93,12 @@ public:
       if (r != n) fold(dat, br * B, r);
     }
     return G::op(G::op(s0, s1), G::op(s2, s3));
+  }
+  template <class L, class R>
+  S sum_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? G::e() : sum(a, b);
   }
 
   vc<S> content() const { return dat; }

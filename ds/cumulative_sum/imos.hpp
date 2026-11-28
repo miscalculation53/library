@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -39,7 +41,14 @@ public:
     if (r != n)
       d[r] = G::op(d[r], G::inv(v));
   }
+  template <class L, class R>
+  void add_relaxed(L l, R r, const S &v)
+  {
+    auto [a, b] = relaxed_range(l, r, SZ<int>(d));
+    if (a < b) add(a, b, v);
+  }
 
   // 現状の vector を返す
-  vc<S> content() { return cuml<G>(d, 1); }
+  vc<S> content() { return std::as_const(*this).content(); }
+  vc<S> content() const { return cuml<G>(d, 1); }
 };

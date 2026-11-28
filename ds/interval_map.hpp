@@ -75,6 +75,27 @@ private:
     }
   }
 
+  template <class Add, class Del, class Change>
+  void replace_with_change(I l, I r, const T *x, Add &add, Del &del, Change &change)
+  {
+    I cursor = l;
+    const T &missing = dflt, &now = x ? *x : missing;
+    const bool default_changes = !(missing == now);
+    auto del_with_change = [&](const I &L, const I &R, const T &old)
+    {
+      const I a = l < L ? L : l, b = r < R ? r : R;
+      if (a < b)
+      {
+        if (cursor < a && default_changes) change(as_const(cursor), a, missing, now);
+        if (!(old == now)) change(a, b, old, now);
+        cursor = b;
+      }
+      del(L, R, old);
+    };
+    replace(l, r, x, add, del_with_change);
+    if (cursor < r && default_changes) change(as_const(cursor), as_const(r), missing, now);
+  }
+
 public:
   using iterator = typename std::set<Segment, Compare>::const_iterator;
 
@@ -143,6 +164,38 @@ public:
   {
     replace(l, r, &x, add, del);
   }
+  template <class Add, class Del>
+  void set_relaxed(I l, I r, T x, Add &&add, Del &&del)
+  {
+    if (l < r) replace(l, r, &x, add, del);
+  }
+
+  // [l, r) を x にし、値が変わる部分区間だけ change(L, R, old, now) に昇順で渡す。
+  template <class Change>
+  void set(I l, I r, T x, Change &&change)
+  {
+    auto ignore = [](const I &, const I &, const T &) {};
+    replace_with_change(l, r, &x, ignore, ignore, change);
+  }
+  template <class Change>
+  void set_relaxed(I l, I r, T x, Change &&change)
+  {
+    auto ignore = [](const I &, const I &, const T &) {};
+    if (l < r) replace_with_change(l, r, &x, ignore, ignore, change);
+  }
+
+  // 区間の追加・削除通知と、値が変わる部分区間の通知を併用する。
+  template <class Add, class Del, class Change>
+  void set(I l, I r, T x, Add &&add, Del &&del, Change &&change)
+  {
+    replace_with_change(l, r, &x, add, del, change);
+  }
+  template <class Add, class Del, class Change>
+  void set_relaxed(I l, I r, T x, Add &&add, Del &&del, Change &&change)
+  {
+    if (l < r) replace_with_change(l, r, &x, add, del, change);
+  }
+
   // [l, r) を x にする
   // 区間 [L, R), 値 X が追加されるとき add(L, R, X) を呼ぶ
   // 区間 [L, R), 値 X が削除されるとき del(L, R, X) を呼ぶ
@@ -151,6 +204,12 @@ public:
     set(l, r, move(x), [](const I, const I, const T &) {},
            [](const I, const I, const T &) {});
   }
+  void set_relaxed(I l, I r, T x)
+  {
+    auto ignore = [](const I, const I, const T &) {};
+    if (l < r) replace(l, r, &x, ignore, ignore);
+  }
+
   // [l, r) を未登録にする
   // 区間 [L, R), 値 X が追加されるとき add(L, R, X) を呼ぶ
   // 区間 [L, R), 値 X が削除されるとき del(L, R, X) を呼ぶ
@@ -159,6 +218,38 @@ public:
   {
     replace(l, r, nullptr, add, del);
   }
+  template <class Add, class Del>
+  void erase_relaxed(I l, I r, Add &&add, Del &&del)
+  {
+    if (l < r) erase(l, r, add, del);
+  }
+
+  // [l, r) を未登録にし、値が変わる部分区間だけ change(L, R, old, now) に昇順で渡す。
+  template <class Change>
+  void erase(I l, I r, Change &&change)
+  {
+    auto ignore = [](const I &, const I &, const T &) {};
+    replace_with_change(l, r, nullptr, ignore, ignore, change);
+  }
+  template <class Change>
+  void erase_relaxed(I l, I r, Change &&change)
+  {
+    auto ignore = [](const I &, const I &, const T &) {};
+    if (l < r) replace_with_change(l, r, nullptr, ignore, ignore, change);
+  }
+
+  // 区間の追加・削除通知と、値が変わる部分区間の通知を併用する。
+  template <class Add, class Del, class Change>
+  void erase(I l, I r, Add &&add, Del &&del, Change &&change)
+  {
+    replace_with_change(l, r, nullptr, add, del, change);
+  }
+  template <class Add, class Del, class Change>
+  void erase_relaxed(I l, I r, Add &&add, Del &&del, Change &&change)
+  {
+    if (l < r) replace_with_change(l, r, nullptr, add, del, change);
+  }
+
   // [l, r) を未登録にする
   // 区間 [L, R), 値 X が追加されるとき add(L, R, X) を呼ぶ
   // 区間 [L, R), 値 X が削除されるとき del(L, R, X) を呼ぶ
@@ -166,6 +257,10 @@ public:
   {
     erase(l, r, [](const I, const I, const T &) {},
           [](const I, const I, const T &) {});
+  }
+  void erase_relaxed(I l, I r)
+  {
+    if (l < r) erase(l, r);
   }
 
   bool empty() const { return segs.empty(); }
@@ -198,5 +293,5 @@ namespace cpp_dump::_detail
         indent, last_line_length, current_depth, fail_on_newline, command);
   }
 
-} // namespace cpp_dump::_detail
+}
 #endif

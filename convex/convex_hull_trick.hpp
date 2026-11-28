@@ -19,7 +19,6 @@
 template <class T>
 struct ConvexHullTrickLine
 {
-  // ax + b
   T a, b;
   int id = -1;
   CPP_DUMP_DEFINE_DATA(a, b, id);
@@ -41,7 +40,7 @@ struct ConvexHullTrickSegment
 // T: ax + b の a, x, b の型
 // U: ax + b の型
 template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+          auto inftyT = nullptr>
 struct ConvexHullTrick
 {
   static_assert(!is_integral_ext<T> || is_signed_ext<T>);
@@ -174,6 +173,8 @@ public:
     qdir = 0;
   }
 
+  local(auto content() const { return segments(); })
+
   // Segment: line, left, right
   // 直線 line が最適になる x の範囲 (left, right]
   // 整数の場合、端点はどちらの直線に入れてもいいというわけではないので注意!!
@@ -205,7 +206,7 @@ public:
 // T: ax + b の a, x, b の型
 // U: ax + b の型
 template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+          auto inftyT = nullptr>
 struct ConvexHullTrickMonotoneSlope
 {
   static_assert(!is_integral_ext<T> || is_signed_ext<T>);
@@ -356,6 +357,8 @@ public:
     last_x.reset();
     qdir = 0;
   }
+
+  local(auto content() const { return segments(); })
 
   // Segment: line, left, right
   // 直線 line が最適になる x の範囲 (left, right]

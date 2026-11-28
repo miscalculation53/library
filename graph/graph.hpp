@@ -15,7 +15,7 @@ struct Edge
   Cost cost;
   int index;
   CPP_DUMP_DEFINE_DATA(from, to, cost, index);
-  Edge() : from(-1), to(-1), index(-1) {}
+  Edge() : from(-1), to(-1), cost{}, index(-1) {}
   Edge(int s, int t, Cost c, int i = -1) : from(s), to(t), cost(c), index(i) {}
   operator int() const { return to; }
   bool operator<(const Edge &rhs) const { return cost < rhs.cost; }
@@ -38,7 +38,6 @@ struct Edge<void>
 #ifdef LOCAL
 namespace cpp_dump::_detail
 {
-  // 辺の int 変換より、全メンバの表示を優先する。
   template <class Cost>
   inline constexpr bool is_ostream<Edge<Cost>> = false;
 }
@@ -237,6 +236,8 @@ protected:
   }
 
 public:
+  local(auto content() const { return pair{n, edges()}; })
+
   Graph() {}
   template <class I>
   Graph(int n, const vc<pair<I, I>> &es) : n(n), m(es.size()), era(0)
@@ -388,7 +389,6 @@ private:
   }
 };
 
-// C++20 の別名テンプレートの型推論で、有向・無向と削除可否を引き継ぐ。
 template <bool is_directed, bool is_erasable = false, class I>
 Graph(int, const vc<pair<I, I>> &) -> Graph<is_directed, void, is_erasable>;
 template <bool is_directed, bool is_erasable = false, class I, class Cost>

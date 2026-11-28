@@ -66,6 +66,47 @@ string restored = t.content();
 dump(t);  // LOCAL では仮想列の実際の内容を表示する
 ```
 
+列の一致判定を繰り返すときは、`.hash()` で `RollingHashValue` を取得し、[HashSet](../ds/hash_set.md) のキーにできる。キーは列の長さとハッシュ値で比較される。
+
+```cpp
+#include "ds/hash_set.hpp"
+#include "string/rolling_hash.hpp"
+
+RollingHash lhs("abcd"), rhs("axcd");
+HashSet<decltype(lhs.hash())> seen;
+seen.insert((lhs.substr(0, 1) + lhs.substr(2)).hash());  // "acd"
+bool same = seen.contains((rhs.substr(0, 1) + rhs.substr(2)).hash());
+```
+
+列の内容も保持し、`dump` で確認したい場合は、`HashSet<RollingHashConcat<>>` を使える。`RollingHash`、その `substr` や連結 view、`string`、文字列リテラルを `insert`・`contains`・`find_ptr`・`erase` に直接渡せる。`safe_hash` は列型の `.hash()` を使う。
+
+```cpp
+RollingHash lhs("abcd"), rhs("acbd");
+HashSet<RollingHashConcat<>> seen;
+seen.insert("abcd");
+seen.insert(lhs.substr(0, 1) + lhs.substr(2, 3) + lhs.substr(1, 2) + lhs.substr(3));
+bool same = seen.contains(rhs);
+dump(seen);
+```
+
+`RollingHash` やその断片から保存したキーは、元の `RollingHash` と元列を参照する。キーの利用中は、参照先を破棄・移動・変更してはならない。入力を順次読みながら保存する場合は、元列を所有する `RollingHash` を `deque` に保持できる。
+
+```cpp
+deque<RollingHash<>> sources;
+HashSet<RollingHashConcat<>> seen;
+rep(_, N) {
+  STR(s);
+  sources.emplace_back(std::move(s));
+  const auto& rh = sources.back();
+  bool same = seen.contains(rh);
+  seen.insert(rh);
+  if (rh.size() >= 2) seen.insert(rh.substr(1) + rh.substr(0, 1));
+}
+dump(seen);
+```
+
+`set<RollingHashConcat<>, less<>>` にも同じ列型を渡せる。`less<>` を指定すると、`find` などの検索時にキー型へ変換せず直接比較する。`contains` は C++20 以降で使える。
+
 先頭へ列を追加しながら辞書順比較を繰り返す場合は `RollingHashDeque` を使う。
 
 ```cpp
@@ -575,6 +616,8 @@ int compare(const Other& rhs)
 
 辞書順で自身が `rhs` より小さい、等しい、大きいとき、それぞれ $-1, 0, 1$ を返す。`<`, `<=`, `>`, `>=` も使用できる。
 
+連結 view どうしでは、先に現れる連結位置までのハッシュを調べる。そこまでが一致し、次の要素が異なる場合はその場で比較結果が決まる。
+
 要素型が文字のときは、`rhs` に `string` または文字列リテラルも渡せる。比較演算子では文字列を左辺に置くこともできる。この場合、文字列側のハッシュをその場で構築する。
 
 $L$ を短い方の列の長さ、$H$ を一回の部分ハッシュ取得の計算量とする。
@@ -601,3 +644,19 @@ $k$ 個の view を左結合または右結合で連結した場合、型も同�
 
 - Rolling Hash の列どうし：$O(1)$
 - 長さ $n$ の文字列を含む場合：$O(n)$
+
+#### 制約を緩めた区間操作
+
+```cpp
+hash_relaxed(l, r)
+hash_value_relaxed(l, r)
+substr_relaxed(l, r)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+返すハッシュ・ビューの長さは共通部分の長さ。範囲外の文字を追加しない。`substr_relaxed(l)` も使える。ビューは元の列を参照し、元の列が一時オブジェクトになる呼び出しは通常版と同じく禁止する。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

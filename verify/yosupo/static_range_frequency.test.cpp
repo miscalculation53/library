@@ -28,7 +28,7 @@ void main2()
   {
     LL(l, r, x);
     dump(x, l, r, grp.lt_cnt(x, r), grp.lt_cnt(x, l));
-    PRINT(grp.in_cnt(x, l, r));
+    PRINT(grp.range_cnt(x, l, r));
   }
   dump(grp.to_vv() | cp::index());
 }

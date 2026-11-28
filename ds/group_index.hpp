@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../utils/relaxed_range.hpp"
+
 #include "../template/template_all_but_modint.hpp"
 #include "internal_dump_content.hpp"
 
@@ -150,7 +152,7 @@ public:
     }
     else
     {
-      static_assert(is_integral_v<T>);
+      static_assert(is_integral_ext<T>);
       const int m = a.empty() ? 0 : int(MAX(a)) + 1;
       vc<pair<int, I>> ies(n);
       repi(i, n)
@@ -218,15 +220,20 @@ public:
     return csr.at(row).size() - row_count(row, i, false);
   }
   // 値が val になる [l, r) の添字の個数
-  I in_cnt(const T &val, int l, int r) const
+  I range_cnt(const T &val, int l, int r) const
   {
-    if (l > r)
-      return 0;
+    assert(l <= r);
     int row = row_id(val);
     if constexpr (compress && is_integral_ext<T> && !is_same_v<T, bool>)
       if (!this->rank.empty())
         return row_count(row, r, false) - row_count(row, l, false);
-    return ::in_cnt(csr.at(row), l, r);
+    return ::range_cnt(csr.at(row), l, r);
+  }
+  template <class L, class R>
+  I range_cnt_relaxed(const T &val, L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a < b ? range_cnt(val, a, b) : I(0);
   }
 
   // 出現する値の種類数
@@ -321,5 +328,5 @@ namespace cpp_dump::_detail
         indent, last_line_length, current_depth, fail_on_newline, command);
   }
 
-} // namespace cpp_dump::_detail
+}
 #endif

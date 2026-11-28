@@ -22,7 +22,7 @@ void init() {}
 void main2()
 {
   LL(N);
-  auto ds = divisors(factorize(N));
+  auto ds = divisors_sorted(factorize(N));
   PRINT(SUM(ds));
 }
 

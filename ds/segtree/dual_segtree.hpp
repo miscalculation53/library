@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 /*!
  * Portions corresponding to AtCoder Library (CC0-1.0): iterative propagation of boundary paths.
  * Upstream: atcoder/lazysegtree.hpp
@@ -23,7 +25,7 @@ struct DualSegmentTree
   using F = typename A::F;
 
 private:
-  int n, siz, lg;
+  int n = 0, siz = 0, lg = 0;
   vc<S> dat;
   vc<F> lazy;
   void all_apply(int i, const F &f)
@@ -89,6 +91,18 @@ public:
       l >>= 1, r >>= 1;
     }
   }
+  template <class L, class R>
+  void apply_relaxed(L l, R r, const F &f)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) apply(a, b, f);
+  }
+
+  local(vc<S> content() const
+  {
+    auto copy = *this;
+    return copy.content();
+  })
 
   vc<S> content()
   {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -16,27 +18,20 @@ struct Imos2D
   using S = typename G::S;
 
 private:
+  int n = 0, m = 0;
   vvc<S> d;
 
 public:
   Imos2D() {}
-  Imos2D(int n, int m) : d(n, vc<S>(m, G::e())) {}
-  Imos2D(const vvc<S> &a)
+  Imos2D(int n, int m) : n(n), m(m), d(n, vc<S>(m, G::e())) {}
+  Imos2D(const vvc<S> &a) : Imos2D(SZ<int>(a), a.empty() ? 0 : SZ<int>(a[0]))
   {
-    const int n = a.size();
-    if (n == 0)
-      return;
-    const int m = a[0].size();
-    d.assign(n, vc<S>(m, G::e()));
     repi(i, n) repi(j, m) add(i, i + 1, j, j + 1, a[i][j]);
   }
 
   // [li, ri) × [lj, rj) に v を足す
   void add(int li, int ri, int lj, int rj, const S &v)
   {
-    if (d.empty())
-      return;
-    const int n = d.size(), m = d[0].size();
     assert(0 <= li && li <= ri && ri <= n);
     assert(0 <= lj && lj <= rj && rj <= m);
     if (li >= ri || lj >= rj)
@@ -55,9 +50,17 @@ public:
     d[li][rj] = G::op(d[li][rj], iv);
     d[ri][rj] = G::op(d[ri][rj], v);
   }
+  template <class LI, class RI, class LJ, class RJ>
+  void add_relaxed(LI li, RI ri, LJ lj, RJ rj, const S &v)
+  {
+    auto [a, b] = relaxed_range(li, ri, n);
+    auto [c, d] = relaxed_range(lj, rj, m);
+    if (a < b && c < d) add(a, b, c, d, v);
+  }
 
   // 現状の vector を返す
-  vvc<S> content()
+  vvc<S> content() { return std::as_const(*this).content(); }
+  vvc<S> content() const
   {
     if (d.empty())
       return {};

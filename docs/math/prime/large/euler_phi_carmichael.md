@@ -19,11 +19,13 @@ $\lambda(p^e) = p^{e-1}(p-1) \  (p \geq 3)$
 $n = p_1^{e_1} \cdots p_k^{e_k}$ とするとき $\lambda(n) = \mathrm{lcm}(\lambda(p_1^{e_1}), \dots, \lambda(p_k^{e_k}))$
 
 ```cpp
-(1) ll euler_phi(vc<PrimePower<ll>> fac)
-(2) ll carmichael(vc<PrimePower<ll>> fac)
+template <FactorizationRange F>
+(1) ll euler_phi(const F &fac)
+(2) ll carmichael(const F &fac)
 ```
 
 $n$ の素因数分解形のみを `fac` に渡す。
+`vector`、`array`、`span`、線形篩の範囲、`StoredFactorization` などを受け取る。
 
 ## 使用例
 
@@ -45,4 +47,4 @@ assert(carmichael(fac) == 2);
 - (1)：$O\left(\dfrac{\log n}{\log\log n}\right)$
 - (2)：$O\left(\dfrac{\log^2 n}{\log\log n}\right)$
 
-ただし、`fac` の前計算に $O(n^{1/4})$ かかることに注意。
+素因数分解形を生成する費用は別途必要。通常の `factorize(n)` と、篩を使う `LinearSieve::factorize(n)` のどちらの結果も渡せる。

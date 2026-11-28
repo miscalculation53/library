@@ -5,11 +5,12 @@
 閉区間 $[l, r]$ に含まれる整数の素因数を区間篩で求める。
 
 `segmented_sieve(l, r)` は素因数と整数の組をイテレータで列挙する。
-`segmented_factorize(l, r)` は各整数の素因数分解を配列にまとめて返す。
+`segmented_factorize(l, r)` は各整数の素因数分解を一つの連続配列にまとめて保持する範囲を返す。
 
 $\sqrt{r}$ 以下の素数で区間内の整数を割り、最後に残った $1$ より大きい因数も取り出す。
 以下では $n = r-l+1$、$m = \max(n, \sqrt{r})$ とする。
-列挙に使うメモリは $O(m)$、素因数分解を配列で取得する場合はさらに出力の要素数に比例するメモリを使う。
+列挙に使うメモリは $O(m)$。各整数の素因数分解を保持する場合は、素因数の種類数の総和を $K$ として $O(m+K)$ のメモリを使う。
+整数ごとの因数列は連続配列の該当部分を参照し、個別の動的確保を使わない。
 
 ## 使用例
 
@@ -27,7 +28,7 @@ for (auto pp : fac[12 - l]) {
   // (pp.p, pp.e, pp.pe) は (2, 2, 4), (3, 1, 3)
 }
 // fac[13 - l] は {{13, 1, 13}}
-// segmented_factorize(1, 1)[0] は空配列
+// segmented_factorize(1, 1)[0] は空の範囲
 ```
 
 ## 詳細なドキュメント
@@ -83,13 +84,13 @@ Iterator end() const;
 #### segmented_factorize
 
 ```cpp
-vvc<PrimePower<ll>> segmented_factorize(ll l, ll r);
+SegmentedFactorization segmented_factorize(ll l, ll r);
 ```
 
-長さ $r-l+1$ の配列 `res` を返す。`res[x-l]` は $x$ の素因数分解で、
+長さ $r-l+1$ の範囲 `res` を返す。`res[x-l]` は $x$ の素因数分解で、
 各要素に素因数 $p$、指数 $e$、素べき $p^e$ を持ち、$p$ の昇順に並ぶ。
 
-$x=1$ の要素は空配列。$x$ が素数なら `PrimePower<ll>(x, 1, x)` を一つ持つ。
+$x=1$ の要素は空の範囲。$x$ が素数なら `PrimePower<ll>(x, 1, x)` を一つ持つ。
 
 ##### 制約
 
@@ -97,4 +98,27 @@ $x=1$ の要素は空配列。$x$ が素数なら `PrimePower<ll>(x, 1, x)` を�
 
 ##### 計算量
 
-- $O(m\log\log m)$
+- $O(m\log\log m+K)$
+
+### SegmentedFactorization
+
+全整数の因数列を所有する範囲。
+`operator[]` と外側のイテレータは `FactorizationView<ll>` を値で返す。
+各参照範囲は `FactorizationRange` として約数列挙・オイラー関数などへ渡せる。
+
+```cpp
+size_t size() const;
+bool empty() const;
+FactorizationView<ll> operator[](size_t i) const;
+Iterator begin() const;
+Iterator end() const;
+```
+
+外側・内側とも繰り返し走査できる。各操作は $O(1)$。
+コピーは独立したデータを作り、ムーブは所有データを移す。
+参照範囲は対応する所有データが生存している間に使える。
+所有データを移した場合、取得済みの参照範囲は移動先のデータを参照する。
+異なるオブジェクトへのムーブ後の元の範囲は空になる。
+
+従来の配列が必要な場合は `vvc<PrimePower<ll>> copied = res;` として配列化できる。
+コピーと配列化は $O(n+K)$、ムーブは $O(1)$。

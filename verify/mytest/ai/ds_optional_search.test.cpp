@@ -55,7 +55,7 @@ int main()
       {
         optional<int> lo, hi;
         for (int p : keys) { if (p <= x) lo = p; if (p >= x && !hi) hi = p; }
-        assert(fast.prev(x) == lo.value_or(-1) && fast.next(x) == hi.value_or(n));
+        assert(fast.leq_max(x) == lo.value_or(-1) && fast.geq_min(x) == hi.value_or(n));
         assert(meld.leq_max(x) == lo.value_or(-1) && meld.geq_min(x) == hi.value_or(n));
       }
       for (bool value : {false, true})

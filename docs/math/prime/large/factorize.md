@@ -16,10 +16,12 @@ assert(fac[0].p == 2 && fac[0].e == 2 && fac[1].p == 3);
 
 #### factorize
 
-与えられた整数をポラード・ロー法で素因数分解し、素因数の小さい順に素べきを格納した vector を返す。
+与えられた整数をポラード・ロー法で素因数分解し、素因数の小さい順に素べきを列挙する `StoredFactorization<ll>` を返す。
+結果は返り値が所有し、繰り返しの走査には保存済みの素べきを使う。
+因数列の保持には動的確保を使わない。
 
 ```cpp
-vc<PrimePower<ll>> factorize(ll n)
+StoredFactorization<ll> factorize(ll n)
 ```
 
 ポラード・ロー法についての参考リンク：https://qiita.com/Kiri8128/items/eca965fe86ea5f4cbb98
@@ -32,6 +34,9 @@ vc<PrimePower<ll>> factorize(ll n)
 
 - $O(n^{1/4})$ と考えられている
 
+返り値の `begin()`・`end()`・`size()`・`empty()`・`[]` は $O(1)$。
+素因数の種類数を $k$ として、全体の列挙・コピー・ムーブ・`vector` への配列化は $O(k)$。
+
 -----
 
-prime_power にある divisors とかと組み合わせると「$n \leq 10^{18}$ が与えられるので約数を列挙する」とかもできる
+prime_power にある `divisors_sorted`・`divisors_unsorted` と組み合わせると「$n \leq 10^{18}$ が与えられるので約数を列挙する」とかもできる

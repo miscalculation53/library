@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -48,6 +50,13 @@ public:
     res += popcount(dat[r / B] & ((Word(1) << (r % B)) - 1));
     return res;
   }
+  template <class R>
+  T sum_relaxed(R r) const
+  {
+    auto [a, b] = relaxed_range(0, r, n);
+    return sum(b);
+  }
+
   // [l, r)
   T sum(int l, int r) const
   {
@@ -61,6 +70,13 @@ public:
     }
     return sum(r) - sum(l);
   }
+  template <class L, class R>
+  T sum_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? T(0) : sum(a, b);
+  }
+
   bool get(int i) const
   {
     assert(0 <= i && i < n);

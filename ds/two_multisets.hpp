@@ -16,6 +16,7 @@ struct TwoMultisetsState
 {
   int left_size, right_size;
   S left_prod, right_prod;
+  CPP_DUMP_DEFINE_DATA(left_size, right_size, left_prod, right_prod);
   int size() const { return left_size + right_size; }
 };
 
@@ -28,6 +29,7 @@ struct PartitionByMedian
 struct PartitionBySize
 {
   int k = 0;
+  CPP_DUMP_DEFINE_DATA(k);
   template <class S>
   bool operator()(const TwoMultisetsState<S> &s) const { assert(k >= 0); return s.left_size <= k; }
 };
@@ -36,12 +38,12 @@ template <class S>
 struct PartitionBySum
 {
   S limit;
+  CPP_DUMP_DEFINE_DATA(limit);
   bool operator()(const TwoMultisetsState<S> &s) const { return s.left_prod <= limit; }
 };
 
 namespace two_multisets_detail
 {
-// 基底ごとの比較器・集約のテンプレート引数へ変換する。
 template <template <class...> class Base, class T, class Compare, class M, class Projection, bool Back>
 struct ContainerType
 {
@@ -59,7 +61,7 @@ struct ContainerType<OrderedMultisetTree, T, Compare, M, Projection, Back>
 {
   using type = OrderedMultisetTree<T, M, Compare, Projection>;
 };
-} // namespace two_multisets_detail
+}
 
 // 「中央値」の仕様: 奇数のとき .left().back(), 偶数のとき .left().back() と .right().front() の間
 // 「上位 K 個」の書き方: TwoMultisets<ll, multiset, PartitionBySize> ms{PartitionBySize{K}};
@@ -215,5 +217,5 @@ inline string export_object_generic(
   }
   _p_CPP_DUMP_DEFINE_EXPORT_OBJECT_COMMON2;
 }
-} // namespace cpp_dump::_detail
+}
 #endif

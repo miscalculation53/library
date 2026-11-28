@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "block_sparse_table.hpp"
@@ -71,4 +73,11 @@ public:
     else
       return v[i * B + lsb_pos(bit[r - 1] & ~((Word(1) << (l % B)) - 1))];
   }
+  template <class L, class R>
+  S prod_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return a == b ? M::e() : prod(a, b);
+  }
+
 };

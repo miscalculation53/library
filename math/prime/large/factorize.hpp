@@ -60,15 +60,16 @@ ll get_prime_factor(ll n)
 
 }; // namespace internal
 
-vc<PrimePower<ll>> factorize(ll n)
+StoredFactorization<ll> factorize(ll n)
 {
-  vc<PrimePower<ll>> res;
+  assert(n >= 1);
+  StoredFactorization<ll> res;
   repi(p, 2, 100)
   {
     if (n % p == 0)
     {
       auto [e, pe, nn] = ord_pow_div(n, p);
-      res.emplace_back(PrimePower<ll>(p, e, pe));
+      res.add({p, e, pe});
       n = nn;
     }
   }
@@ -76,15 +77,13 @@ vc<PrimePower<ll>> factorize(ll n)
   {
     if (is_prime(n))
     {
-      res.emplace_back(n);
+      res.add({n, 1, n});
       break;
     }
     ll p = internal::get_prime_factor(n);
     auto [e, pe, nn] = ord_pow_div(n, p);
-    res.emplace_back(PrimePower<ll>(p, e, pe));
+    res.add({p, e, pe});
     n = nn;
   }
-  sort(ALL(res), [&](const PrimePower<ll> &pp1, const PrimePower<ll> &pp2)
-       { return pp1.p < pp2.p; });
   return res;
 }

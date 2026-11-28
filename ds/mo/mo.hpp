@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 #include "../../algo/radix_sort.hpp"
 
@@ -39,7 +41,6 @@ vc<int> mo_order_params(const vc<pair<I, I>> &lrs, const vc<int> &by_right, int 
     cursor[k] = sum + ((k & 1) ? count : 0);
     sum += count;
   }
-  // 偶数ブロックは右端の昇順、奇数ブロックは降順に配置する。
   for (int i : by_right)
   {
     int k = block[i];
@@ -56,7 +57,6 @@ vc<int> mo_order(const vc<pair<I, I>> &lrs)
     return permid<int>(q);
   int n = 0;
   fec([l, r] : lrs) chmax(n, int(max(l, r)));
-  // 右端の整列を 6 通りの候補で共用する。
   auto by_right = radix_argsort(lrs, [](const auto &lr) { return lr.second; });
   const int b1 = max(1, int(n / sqrt(q + 1.0)));
   const int b2 = max(1, int(sqrt(3) * n / sqrt(2.0 * q + 1)));
@@ -84,7 +84,7 @@ vc<int> mo_order(const vc<pair<I, I>> &lrs)
 template <class I, class AddL, class AddR, class DelL, class DelR, class Rem>
 void mo(int n, const vc<pair<I, I>> &lrs, const AddL &add_l, const AddR &add_r, const DelL &del_l, const DelR &del_r, const Rem &rem)
 {
-  fec([ l, r ] : lrs) { assert(0 <= l && l <= n && 0 <= r && r <= n); }
+  fec([ l, r ] : lrs) { assert(0 <= l && l <= r && r <= n); }
   vc<int> ord = internal::mo_order(lrs);
   int l = 0, r = 0;
   fe(i : ord)
@@ -121,11 +121,43 @@ void mo(int n, const vc<pair<I, I>> &lrs, ADD add, DEL del, REM rem)
 template <class I, class Slider, class REM>
 void mo(int n, const vc<pair<I, I>> &lrs, Slider &slider, REM rem)
 {
-  fec([ l, r ] : lrs) { assert(0 <= l && r <= n); }
+  fec([ l, r ] : lrs) { assert(0 <= l && l <= r && r <= n); }
   vc<int> ord = internal::mo_order(lrs);
   fe(i : ord)
   {
     slider.set(lrs[i].first, lrs[i].second);
     rem(i);
   }
+}
+
+// 配列との共通部分に正規化した各区間に、元のクエリ番号で答える。
+template <class I, class AddL, class AddR, class DelL, class DelR, class Rem>
+void mo_relaxed(int n, const vc<pair<I, I>> &lrs, const AddL &add_l, const AddR &add_r,
+                const DelL &del_l, const DelR &del_r, const Rem &rem)
+{
+  vc<pair<int, int>> ranges;
+  ranges.reserve(lrs.size());
+  for (const auto &[l, r] : lrs) ranges.eb(relaxed_range(l, r, n));
+  mo(n, ranges, add_l, add_r, del_l, del_r, rem);
+}
+
+// 配列との共通部分に正規化した各区間に、元のクエリ番号で答える。
+template <class I, class Add, class Del, class Rem>
+void mo_relaxed(int n, const vc<pair<I, I>> &lrs, Add add, Del del, Rem rem)
+{
+  auto add_l = [&](int l, int) { add(l, true); };
+  auto add_r = [&](int, int r) { add(r, false); };
+  auto del_l = [&](int l, int) { del(l, true); };
+  auto del_r = [&](int, int r) { del(r, false); };
+  mo_relaxed(n, lrs, add_l, add_r, del_l, del_r, rem);
+}
+
+// 配列との共通部分に正規化した各区間を slider に渡す。
+template <class I, class Slider, class Rem>
+void mo_relaxed(int n, const vc<pair<I, I>> &lrs, Slider &slider, Rem rem)
+{
+  vc<pair<int, int>> ranges;
+  ranges.reserve(lrs.size());
+  for (const auto &[l, r] : lrs) ranges.eb(relaxed_range(l, r, n));
+  mo(n, ranges, slider, std::ref(rem));
 }

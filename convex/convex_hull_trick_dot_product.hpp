@@ -6,14 +6,13 @@
 #include "../math/rational.hpp"
 #include "../utils/is_integral_ext.hpp"
 #include "../utils/larger_int.hpp"
-#include "../utils/resolved_infty.hpp"
 
 /**
  * @brief Dot Product Convex Hull Trick
  * @docs docs/convex/convex_hull_trick_dot_product.md
  */
 
-template <class T, class U, auto inftyU, template <class, class, class, auto, auto> class CHT>
+template <class T, class U, template <class, class, class, auto> class CHT>
 struct ConvexHullTrickDotProductBase
 {
   static_assert(is_integral_ext<T> || is_floating_point_v<T>);
@@ -25,9 +24,8 @@ private:
   using R = Rational<T>;
   using V = Rational<U>;
   using RationalLine = ConvexHullTrickLine<R>;
-  // CHT の境界には有理数の正の無限大を使う。
-  using MinCHT = CHT<R, V, less<>, R::infty, inftyU>;
-  using MaxCHT = CHT<R, V, greater<>, R::infty, inftyU>;
+  using MinCHT = CHT<R, V, less<>, R::infty>;
+  using MaxCHT = CHT<R, V, greater<>, R::infty>;
 
   MinCHT mn;
   MaxCHT mx;
@@ -137,6 +135,8 @@ public:
     mx.reset_monotone_query();
   }
 
+  local(auto content() const { return convex_hull(); })
+
   // (a, b) として見る必要のあるものだけ集めた集合
   // 反時計回り
   // (a, b) が最適であるための (x, y) の条件は、両隣 (循環ありで) よりもよいこと
@@ -161,15 +161,15 @@ public:
 
 // T: ax + by の a, x, b, y の型
 // U: ax + by の型
-template <class T, class U = larger_int_t<T>, auto inftyU = nullptr>
+template <class T, class U = larger_int_t<T>>
 struct ConvexHullTrickDotProduct
-    : ConvexHullTrickDotProductBase<T, U, inftyU, ConvexHullTrick>
+    : ConvexHullTrickDotProductBase<T, U, ConvexHullTrick>
 {};
 
 // T: ax + by の a, x, b, y の型
 // U: ax + by の型
 // 係数 a が単調
-template <class T, class U = larger_int_t<T>, auto inftyU = nullptr>
+template <class T, class U = larger_int_t<T>>
 struct ConvexHullTrickDotProductMonotoneSlope
-    : ConvexHullTrickDotProductBase<T, U, inftyU, ConvexHullTrickMonotoneSlope>
+    : ConvexHullTrickDotProductBase<T, U, ConvexHullTrickMonotoneSlope>
 {};

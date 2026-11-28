@@ -2,8 +2,6 @@
 
 #include "../../ds/dynamic_bitset.hpp"
 
-// Packed bit references and non-owning matrix rows.
-
 namespace internal
 {
 struct matrix_bit_reference
@@ -171,6 +169,8 @@ template <bool Const> struct matrix_mod2_row
     return true;
   }
   template <class Row> bool operator!=(const Row &b) const { return !(*this == b); }
+  local(auto content() const { return DynamicBitset(*this).to_string(); })
+
   operator DynamicBitset() const
   {
     DynamicBitset result(n);
@@ -183,4 +183,4 @@ template <bool Const> bool operator==(const DynamicBitset &a, const matrix_mod2_
 {
   return b == a;
 }
-} // namespace internal
+}

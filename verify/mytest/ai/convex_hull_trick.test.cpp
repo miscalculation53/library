@@ -132,10 +132,10 @@ void test_monotone_slope()
 
 void test_empty_and_clear()
 {
-  ConvexHullTrick<ll, ll, less<>, 1234567, 1234567> min_cht;
+  ConvexHullTrick<ll, ll, less<>, 1234567> min_cht;
   assert(!min_cht.query(10));
 
-  ConvexHullTrickMonotoneSlope<ll, ll, greater<>, 7654321, 7654321> max_cht;
+  ConvexHullTrickMonotoneSlope<ll, ll, greater<>, 7654321> max_cht;
   assert(!max_cht.query(-10));
   assert(!max_cht.query_monotone(-10));
 
@@ -408,12 +408,11 @@ void verify_wide_rational_value_type()
   assert(middle->first.num == middle->first.den && middle->second.id == 1);
 }
 
-constexpr i128 wide_infty_value() { return i128(1) << 100; }
-
-template <bool minimize, class CHT, class T, class U>
-void verify_independent_infty(T infty_t, U infty_u)
+template <bool minimize, class CHT, class T>
+void verify_boundary_infty(T infty_t)
 {
   CHT cht;
+  using U = decltype(cht.query(T(0))->first);
   auto check_empty = [&](const auto &result)
   {
     assert(!result);
@@ -438,14 +437,13 @@ void verify_independent_infty(T infty_t, U infty_u)
   check_empty(cht.query_monotone(0));
 }
 
-template <bool minimize, template <class, class, class, auto, auto> class CHT>
-void verify_infty_types()
+template <bool minimize, template <class, class, class, auto> class CHT>
+void verify_boundary_types()
 {
   using Compare = conditional_t<minimize, less<>, greater<>>;
-  // The value sentinel cannot be represented by T.
-  verify_independent_infty<minimize, CHT<int, i128, Compare, 1000, wide_infty_value>>(1000, wide_infty_value());
+  verify_boundary_infty<minimize, CHT<int, i128, Compare, 1000>>(1000);
   // The boundary sentinel cannot be represented by U.
-  verify_independent_infty<minimize, CHT<ll, int, Compare, 1'000'000'000'000LL, 1'000'000>>(1'000'000'000'000LL, 1'000'000);
+  verify_boundary_infty<minimize, CHT<ll, int, Compare, 1'000'000'000'000LL>>(1'000'000'000'000LL);
 }
 
 void test_value_types()
@@ -458,18 +456,14 @@ void test_value_types()
   verify_same_value_type<ConvexHullTrickMonotoneSlope<ll, ll>>();
   verify_wide_rational_value_type<ConvexHullTrick<Rational<ll>>>();
   verify_wide_rational_value_type<ConvexHullTrickMonotoneSlope<Rational<ll>>>();
-  verify_infty_types<true, ConvexHullTrick>();
-  verify_infty_types<false, ConvexHullTrick>();
-  verify_infty_types<true, ConvexHullTrickMonotoneSlope>();
-  verify_infty_types<false, ConvexHullTrickMonotoneSlope>();
+  verify_boundary_types<true, ConvexHullTrick>();
+  verify_boundary_types<false, ConvexHullTrick>();
+  verify_boundary_types<true, ConvexHullTrickMonotoneSlope>();
+  verify_boundary_types<false, ConvexHullTrickMonotoneSlope>();
 
   using R = Rational<ll>;
   using W = Rational<i128>;
-  ConvexHullTrick<R, W, less<>, R::infty, INF> finite_empty;
-  auto empty = finite_empty.query(R(0));
-  assert(!empty);
-  assert(!empty);
-  ConvexHullTrick<R, W, less<>, R::infty, W::infty> infinite;
+  ConvexHullTrick<R, W, less<>, R::infty> infinite;
   assert(!infinite.query(R(0)));
   infinite.add_line(R(1), R(2));
   assert(infinite.query(R(3))->first.num == 5);

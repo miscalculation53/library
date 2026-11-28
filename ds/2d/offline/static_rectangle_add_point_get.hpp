@@ -20,6 +20,8 @@ private:
   LowerLeftSum<G, I> rs;
 
 public:
+  CPP_DUMP_DEFINE_DATA(rs);
+
   // [lx, rx) × [ly, ry) に重み w の長方形を追加
   void rectangle_add(I lx, I rx, I ly, I ry, const S &w)
   {
@@ -28,6 +30,11 @@ public:
     rs.point_add(lx, ly, w), rs.point_add(rx, ry, w);
     rs.point_add(lx, ry, iw), rs.point_add(rx, ly, iw);
   }
+  void rectangle_add_relaxed(I lx, I rx, I ly, I ry, const S &w)
+  {
+    if (lx < rx && ly < ry) rectangle_add(lx, rx, ly, ry, w);
+  }
+
   // (x, y) を含む長方形の重み和を答えるクエリを追加
   void point_get(I x, I y) { rs.rectangle_sum(x + 1, y + 1); }
   // すべてのクエリにまとめて答える

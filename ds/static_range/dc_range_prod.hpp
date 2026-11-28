@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 /**
@@ -24,6 +26,7 @@ vc<pair<typename M::S, typename M::S>> dc_range_prod_left_right
   rep(qi, q)
   {
     auto [l, r] = lrs[qi];
+    assert(0 <= l && l <= r && u128(r) <= u128(n));
     if (l == r)
     {
       res[qi] = pair{M::e(), M::e()};
@@ -72,4 +75,27 @@ vc<typename M::S> dc_range_prod
   vc<typename M::S> res(q);
   repi(i, q) res[i] = M::op(tmp[i].first, tmp[i].second);
   return res;
+}
+
+// 任意の端点を持つ各区間と配列の共通部分の積を、左右の積の組で返す。
+template <class M, class I>
+vc<pair<typename M::S, typename M::S>> dc_range_prod_left_right_relaxed(
+    const vc<typename M::S> &v, const vc<pair<I, I>> &lrs)
+{
+  vc<pair<int, int>> ranges;
+  ranges.reserve(lrs.size());
+  for (const auto &[l, r] : lrs) ranges.eb(relaxed_range(l, r, SZ<int>(v)));
+  return dc_range_prod_left_right<M>(v, ranges);
+}
+
+// 任意の端点を持つ各区間と配列の共通部分の積を返す。
+template <class M, class I>
+vc<typename M::S> dc_range_prod_relaxed(
+    const vc<typename M::S> &v, const vc<pair<I, I>> &lrs)
+{
+  auto parts = dc_range_prod_left_right_relaxed<M>(v, lrs);
+  vc<typename M::S> result(parts.size());
+  for (int i = 0; i < SZ<int>(parts); ++i)
+    result[i] = M::op(parts[i].first, parts[i].second);
+  return result;
 }

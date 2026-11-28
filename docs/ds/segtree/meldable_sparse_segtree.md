@@ -221,7 +221,7 @@ template <class F> void merge(MeldableSparseSegmentTree<M>& other, const F& f)
 
 ##### 計算量
 
-- $O(t+1)$。$t$ は両方にノードがある区間数
+- $O(t)$。$t$ は両方にノードがある区間数
 - 生成ノードが合計 $A$ 個、併合が $R$ 回なら、全併合の合計は $O(A+R)$
 
 併合中のノード生成は0個。`f` は両方で登録されている点ごとに1回呼ぶ。
@@ -274,7 +274,7 @@ X prod_apply(ll l, ll r, X x, F&& apply) const
 
 ##### 計算量
 
-- 作用と代入を $O(T)$ として $O((T+1)H)$
+- 作用と代入を $O(T)$ として $O(TH)$
 
 #### max_right_ok / min_left_ok
 
@@ -336,3 +336,18 @@ void swap(MeldableSparseSegmentTree<M>& a, MeldableSparseSegmentTree<M>& b) noex
 ##### 計算量
 
 - $O(1)$
+
+#### 制約を緩めた区間操作
+
+```cpp
+enumerate_relaxed(l, r, f)
+prod_apply_relaxed(l, r, x, apply)
+prod_relaxed(l, r)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+`prod_apply_relaxed` は空区間で初期値を返し、コールバックを呼ばない。初期値の型を明示する場合は最初の型引数に指定できる。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

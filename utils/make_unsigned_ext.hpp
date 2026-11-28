@@ -31,6 +31,11 @@ struct make_signed_ext
   using type = make_signed_t<T>;
 };
 template <>
+struct make_signed_ext<i128>
+{
+  using type = i128;
+};
+template <>
 struct make_signed_ext<u128>
 {
   using type = i128;

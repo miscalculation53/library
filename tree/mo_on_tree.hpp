@@ -11,7 +11,7 @@
 // add(v): 頂点 v を現在の集合に追加する
 // del(v): 頂点 v を現在の集合から削除する
 // rem(qid): uvs[qid] のパスについて答えを記録する
-// edge のときは辺属性を扱い、辺 (parent(v), v) を頂点 v で表す
+// edge のときは辺属性を扱い、各辺を子側の頂点で表す
 template <class I, class Add, class Del, class Rem>
 void mo_on_tree(const RootedTree &g, const vc<pair<I, I>> &uvs, const Add &add, const Del &del, const Rem &rem, bool edge = false)
 {
@@ -21,7 +21,6 @@ void mo_on_tree(const RootedTree &g, const vc<pair<I, I>> &uvs, const Add &add, 
   vc<int> in(n), out(n), tour(2 * n);
   repi(v, n)
   {
-    // 行きがけと帰りがけに頂点を 1 回ずつ記録する。
     in[v] = 2 * g.preorder(v) - g.depth(v);
     out[v] = 2 * g.postorder(v) - g.depth(v) - 1;
     tour[in[v]] = tour[out[v]] = v;
@@ -60,7 +59,6 @@ void mo_on_tree(const RootedTree &g, const vc<pair<I, I>> &uvs, const Add &add, 
   };
   auto answer = [&](int i)
   {
-    // 区間に現れない LCA を、答えの取得時だけ追加する。
     if (extra[i] != -1)
       add(extra[i]);
     rem(i);

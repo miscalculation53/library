@@ -106,7 +106,7 @@ $i$ 番目の要素を $b$ にする。
 
 ##### 計算量
 
-- $O\left(1 + \log \dfrac{n}{B}\right)$
+- $O\left(\log \dfrac{n}{B}\right)$
 
 #### leq_max, lt_max, gt_min, geq_min
 
@@ -128,7 +128,7 @@ $[0, r)$ の要素の和に関して二分探索する：
 
 ##### 計算量
 
-- $O\left(1 + \log \dfrac{n}{B}\right)$
+- $O\left(\log \dfrac{n}{B}\right)$
 
 ---
 
@@ -148,7 +148,7 @@ S size_of_set()
 
 ##### 計算量
 
-- $O\left(1 + \log \dfrac{n}{B}\right)$
+- $O\left(\log \dfrac{n}{B}\right)$
 
 #### order_in_set
 
@@ -164,7 +164,7 @@ $x$ が集合に存在するとき、$x$ が何番目かを返す。存在しな
 
 ##### 計算量
 
-- $O\left(1 + \log \dfrac{n}{B}\right)$
+- $O\left(\log \dfrac{n}{B}\right)$
 
 #### kth_in_set
 
@@ -178,7 +178,7 @@ optional<I> kth_in_set<I=ll>(int k)
 
 ##### 計算量
 
-- $O\left(1 + \log \dfrac{n}{B}\right)$
+- $O\left(\log \dfrac{n}{B}\right)$
 
 #### lt_max_in_set など
 
@@ -198,4 +198,18 @@ optional<I> kth_in_set<I=ll>(int k)
 
 ##### 計算量
 
-- $O\left(1 + \log \dfrac{n}{B}\right)$
+- $O\left(\log \dfrac{n}{B}\right)$
+
+#### 制約を緩めた区間操作
+
+```cpp
+sum_relaxed(l, r)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+右端だけを指定する `sum_relaxed(r)` も使える。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

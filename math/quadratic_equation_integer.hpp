@@ -14,6 +14,8 @@
 // second には解が入る（ないところは未定義）
 // T は a, b, c が（余裕を持って）収まる範囲の型
 // U は T の 2 乗が収まる範囲の型
+// T: 返す整数解 x の型
+// U: 入力係数 a,b,c、判別式 b^2 - 4ac、解の分子・分母の型
 template <class T = ll, class U = larger_int_t<T>, class A, class B, class C>
 pair<int, array<T, 2>> quadratic_equation_integer(A a, B b, C c)
 {

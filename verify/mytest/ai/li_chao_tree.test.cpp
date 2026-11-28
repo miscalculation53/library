@@ -180,27 +180,24 @@ void single_point_and_ids()
   empty.clear();
 }
 
-constexpr i128 large_empty_value() { return i128(1) << 100; }
-
 template <bool Min>
-void sentinels()
+void empty_and_value_types()
 {
   using Compare = conditional_t<Min, less<int>, greater<int>>;
-  LiChaoTree<int, i128, Compare, 123, large_empty_value> dynamic(-2, 3);
-  LiChaoTreeCompressed<int, i128, Compare, 123, large_empty_value> compressed({-2, 0, 2});
+  LiChaoTree<int, i128, Compare> dynamic(-2, 3);
+  LiChaoTreeCompressed<int, i128, Compare> compressed({-2, 0, 2});
   for (auto result : {dynamic.query(0), compressed.query(0)})
   {
     assert(!result);
   }
-  // Legacy infinity parameters do not bound a valid value.
   using WideCompare = conditional_t<Min, less<ll>, greater<ll>>;
-  LiChaoTree<ll, i128, WideCompare, 7, 11> wide(-3, 4);
-  LiChaoTreeCompressed<ll, i128, WideCompare, 7, 11> wide_c({-3, 0, 3});
+  LiChaoTree<ll, i128, WideCompare> wide(-3, 4);
+  LiChaoTreeCompressed<ll, i128, WideCompare> wide_c({-3, 0, 3});
   ll b = Min ? numeric_limits<ll>::max() : numeric_limits<ll>::lowest();
   wide.add_line(0, b), wide_c.add_line(0, b);
   assert(wide.query(0)->first == b && wide_c.query(0)->first == b);
   // The value type may be smaller when all evaluations fit it.
-  LiChaoTree<ll, int, conditional_t<Min, less<>, greater<>>, INF, 100> narrow(-2, 3);
+  LiChaoTree<ll, int, conditional_t<Min, less<>, greater<>>> narrow(-2, 3);
   narrow.add_line(0, Min ? 200 : -200);
   assert(narrow.query(0)->first == (Min ? 200 : -200));
 }
@@ -412,8 +409,8 @@ int main()
   boundaries<false, ll, i128>();
   single_point_and_ids<true>();
   single_point_and_ids<false>();
-  sentinels<true>();
-  sentinels<false>();
+  empty_and_value_types<true>();
+  empty_and_value_types<false>();
   noninteger_coordinates<true, long double>();
   noninteger_coordinates<false, long double>();
   noninteger_coordinates<true, Rational<ll>>();

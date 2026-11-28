@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -19,13 +21,11 @@ private:
   vvc<S> s;
 
 public:
-  CumulativeSum2D() {}
+  CumulativeSum2D() : CumulativeSum2D(vvc<S>{}) {}
   CumulativeSum2D(const vvc<S> &a)
   {
     const int n = a.size();
-    if (n == 0)
-      return;
-    const int m = a[0].size();
+    const int m = n == 0 ? 0 : SZ<int>(a[0]);
     s.assign(n + 1, vc<S>(m + 1, G::e()));
     repi(i, n) repi(j, m) s[i + 1][j + 1] = G::op(s[i + 1][j], a[i][j]);
     repi(j, m) repi(i, n) s[i + 1][j + 1] = G::op(s[i + 1][j + 1], s[i][j + 1]);
@@ -34,25 +34,34 @@ public:
   // 4 引数のほうの順番は li, ri, lj, rj
   S sum(int ri, int rj)
   {
-    if (s.empty())
-      return G::e();
     const int n = SZ<int>(s) - 1;
     const int m = SZ<int>(s[0]) - 1;
     assert(0 <= ri && ri <= n);
     assert(0 <= rj && rj <= m);
     return s[ri][rj];
   }
+  template <class RI, class RJ>
+  S sum_relaxed(RI ri, RJ rj)
+  {
+    return sum_relaxed(0, ri, 0, rj);
+  }
+
   // [li, ri) × [lj, rj)
   // 4 引数のほうの順番は li, ri, lj, rj
   S sum(int li, int ri, int lj, int rj)
   {
-    if (s.empty())
-      return G::e();
     const int n = SZ<int>(s) - 1;
     const int m = SZ<int>(s[0]) - 1;
     assert(0 <= li && li <= ri && ri <= n);
     assert(0 <= lj && lj <= rj && rj <= m);
     return G::op(G::op(s[ri][rj], s[li][lj]), G::inv(G::op(s[ri][lj], s[li][rj])));
+  }
+  template <class LI, class RI, class LJ, class RJ>
+  S sum_relaxed(LI li, RI ri, LJ lj, RJ rj)
+  {
+    auto [a, b] = relaxed_range(li, ri, SZ<int>(s) - 1);
+    auto [c, d] = relaxed_range(lj, rj, SZ<int>(s[0]) - 1);
+    return a == b || c == d ? G::e() : sum(a, b, c, d);
   }
 
   vvc<S> content() const

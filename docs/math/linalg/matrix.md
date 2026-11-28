@@ -71,6 +71,57 @@ const vc<S>& content() const
 - 行の代入・`swap_rows`：$O(m)$。
 - `to_vvi`：$O(nm)$。
 
+#### transpose・column
+
+```cpp
+Matrix<F, BS> transpose() const;
+vc<F::S> column(int j) const;
+```
+
+`transpose` は $n\times m$ 行列から $m\times n$ の転置行列を作る。行数または列数が $0$ のときも形状を入れ替える。
+`column(j)` は有効な列番号 `j` の成分を行順にコピーする。
+
+##### 計算量
+
+- `transpose`：$O(nm)$。
+- `column`：$O(n)$。
+
+#### select_rows・select_columns
+
+```cpp
+template <class I = int> Matrix<F, BS> select_rows(const vc<I>& indices) const;
+template <class I = int> Matrix<F, BS> select_columns(const vc<I>& indices) const;
+```
+
+行・列をそれぞれ `indices` の順で取り出した行列を返す。添字の重複にも対応する。
+
+##### 制約
+
+- `I` は `i128`・`u128` を含む整数型。
+- 添字は対応する行または列の範囲内。
+
+##### 計算量
+
+- $k$ 個の行・列を取り出す時間は、それぞれ $O(km)$、$O(nk)$。
+
+#### scale_rows・scale_columns
+
+```cpp
+Matrix<F, BS>& scale_rows(const vc<F::S>& scale);
+Matrix<F, BS>& scale_columns(const vc<F::S>& scale);
+```
+
+`scale` を対角成分とする対角行列を $D$ とする。
+`scale_rows` は $A\leftarrow DA$、`scale_columns` は $A\leftarrow AD$ を計算する。どちらも元の行列を更新し、その参照を返す。
+
+##### 制約
+
+- `scale` の長さはそれぞれ行数 $n$、列数 $m$。
+
+##### 計算量
+
+- $O(nm)$。
+
 #### 四則演算
 
 - スカラーとの `*`, `/`：$O(nm)$
@@ -203,3 +254,7 @@ $A\boldsymbol{x} = \boldsymbol{b}$ の解を求め、解のひとつ $\boldsymbo
 ### 通常の 32 bit modint の掃き出しで使う作業領域
 
 `F = FieldAddSubMulDiv<mint>` で、`mint` が `static_modint32` または `dynamic_modint32` のとき、行数・列数がともに 32 以上なら内部で 64 bit 整数の作業配列を使う。`row_reduction` の入力コピーに加えて、行数を $n$、列数を $m$ として約 $8nm$ byte と $O(n)$ の作業領域をヒープに確保する。`rank`・`det`・`inv`・`solve` からこの掃き出しを呼ぶ場合も同様（`inv`・`solve` では拡大行列の大きさで数える）。
+
+## 疎な入力
+
+非零成分だけを保存したい場合は [SparseMatrix](sparse_matrix.md) を使う。密行列との積にも対応し、rank・行列式・連立方程式は BBLA で計算できる。

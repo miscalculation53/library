@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../utils/relaxed_range.hpp"
+
 #include "../template/template_all_but_modint.hpp"
 
 /**
@@ -152,6 +154,8 @@ private:
   }
 
 public:
+  local(auto content() const { return pair{n, node_count()}; })
+
   explicit MeldableIntegerSetPool(ll n = 0, size_t expected_insertions = 0) : n(n)
   {
     assert(n >= 0);
@@ -238,6 +242,12 @@ private:
     assert(0 <= l && l <= r && r <= n);
     return lt_cnt(root, r) - lt_cnt(root, l);
   }
+  template <class L, class R>
+  ll count_relaxed(Root root, L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return count(root, a, b);
+  }
 
   // 昇順で k 番目の要素。k は 0 始まり。
   optional<ll> kth(Root root, ll k) const
@@ -291,6 +301,12 @@ private:
     assert(0 <= l && l <= r && r <= n);
     if (l < r) enumerate_impl(root, height, 0, ull(l), ull(r), f);
   }
+  template <class L, class R, class F>
+  void enumerate_relaxed(Root root, L l, R r, const F &f) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    enumerate(root, a, b, f);
+  }
 
   vc<ll> content(Root root) const
   {
@@ -327,7 +343,7 @@ private:
   void clear(Root &root) { check_root(root); root = null; }
 
 public:
-  // プールへの参照と根を持つ集合ハンドル。複製には clone を使う。
+  // 複製には clone を使う。
   class Set
   {
     friend struct MeldableIntegerSetPool;
@@ -367,6 +383,9 @@ public:
     ll geq_cnt(ll key) const { return sets->geq_cnt(root, key); }
     ll gt_cnt(ll key) const { return sets->gt_cnt(root, key); }
     ll count(ll l, ll r) const { return sets->count(root, l, r); }
+    template <class L, class R>
+    ll count_relaxed(L l, R r) const { return sets->count_relaxed(root, l, r); }
+
     optional<ll> kth(ll k) const { return sets->kth(root, k); }
     ll geq_min(ll key) const { return sets->geq_min(root, key); }
     ll gt_min(ll key) const { return sets->gt_min(root, key); }
@@ -377,6 +396,10 @@ public:
 
     template <class F>
     void enumerate(ll l, ll r, const F &f) const { sets->enumerate(root, l, r, f); }
+    template <class L, class R, class F>
+    void enumerate_relaxed(L l, R r, const F &f) const
+    { sets->enumerate_relaxed(root, l, r, f); }
+
     vc<ll> content() const { return sets->content(root); }
     using iterator = MeldableIntegerSetPool::const_iterator;
     using const_iterator = MeldableIntegerSetPool::const_iterator;

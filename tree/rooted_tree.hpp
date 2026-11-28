@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../template/template_all_but_modint.hpp"
+#include "../graph/internal_leaf_pruning.hpp"
 
 /**
  * @brief 根つき木クラス（HLD もする）
@@ -8,21 +9,20 @@
  */
 
 //! XOR Linked Tree の考え方: https://codeforces.com/blog/entry/135239
+
+// コンストラクタ: n, es, root または n, par
 struct RootedTree
 {
 protected:
   int n;
   vc<int> link, dep, pre, post, preinv;
-  // link[v] < 0: v は heavy path の先頭で、~link[v] が親。
-  // それ以外: link[v] は v が属する heavy path の先頭。
   int internal_head(int v) const { return link[v] < 0 ? v : link[v]; }
   int parent_of_head(int h) const { return ~link[h]; }
+  int parent_or_self(int v) const { return link[v] < 0 ? parent_of_head(v) : preinv[pre[v] - 1]; }
 
   template <bool xor_edges>
   void build(int rt)
   {
-    // pre は残りの次数（親配列なら子の数）、link は隣接頂点の XOR（または親）。
-    // 葉を除いた順を残すと、逆順では各頂点の親が先に確定する。
     constexpr int leaf_degree = xor_edges ? 1 : 0;
     pre[rt] = leaf_degree - 1;
     vc<int> removed(n - 1);
@@ -32,19 +32,17 @@ protected:
       int v = seed;
       while (pre[v] == leaf_degree)
       {
-        --pre[v];
-        const int p = link[v];
-        removed[count++] = v;
-        if constexpr (xor_edges) link[p] ^= v;
-        post[p] += post[v];
-        dep[p] = max(dep[p], post[v]);
-        --pre[p];
+        const int p = internal::remove_leaf<xor_edges>(v, pre, link, [&](int p)
+        {
+          removed[count++] = v;
+          post[p] += post[v];
+          dep[p] = max(dep[p], post[v]);
+        });
         v = p;
       }
     }
     assert(count == n - 1);
 
-    // dep に置いた最大の子部分木サイズから heavy child を選ぶ。
     for (int v : removed)
     {
       const int p = link[v];
@@ -57,13 +55,11 @@ protected:
       const int v = removed[i];
       const bool heavy = link[v] < 0;
       const int p = heavy ? ~link[v] : link[v];
-      // heavy child の領域を親の直後に予約し、light child は右から詰める。
       pre[v] = heavy ? pre[p] + 1 : (preinv[p] -= post[v]);
       preinv[v] = post[v] += pre[v];
       dep[v] = dep[p] + 1;
       link[v] = heavy ? internal_head(p) : ~p;
     }
-    // light child の配置に使ったカーソルを、行きがけ順の逆引きへ使い直す。
     for (int v = 0; v < n; ++v) preinv[pre[v]] = v;
   }
 
@@ -97,11 +93,7 @@ public:
   {
     assert(n >= 1 && SZ(es) == n - 1);
     assert(0 <= rt && rt < n);
-    for (const auto &[u, v] : es)
-    {
-      ++pre[u], ++pre[v];
-      link[u] ^= v, link[v] ^= u;
-    }
+    internal::build_leaf_pruning(es, pre, link);
     build<true>(rt);
   }
 
@@ -139,21 +131,37 @@ public:
       return {subtree_size(u), n - subtree_size(u)};
   }
 
-  // v の親を返す。v は根であってはいけない
-  int parent(int v) const
+  // v の親を返す。根では nullopt
+  optional<int> parent(int v) const
   {
     assert(0 <= v && v < n);
-    assert(v != root());
-    return link[v] < 0 ? ~link[v] : preinv[pre[v] - 1];
+    if (link[v] < 0 && parent_of_head(v) == v) return nullopt;
+    return parent_or_self(v);
   }
 
-  // 頂点番号順の親配列を返す。根の親は -1。
+  // 頂点番号順の親配列を返す (根の親は -1)
   vc<int> parents() const
   {
-    vc<int> res(n, -1);
-    const int rt = root();
-    for (int v = 0; v < n; ++v) if (v != rt) res[v] = parent(v);
+    vc<int> res(n);
+    for (int v = 0; v < n; ++v) res[v] = parent_or_self(v);
+    res[root()] = -1;
     return res;
+  }
+
+  // 根を rt に付け替えた木
+  RootedTree rerooted(int rt) const
+  {
+    assert(0 <= rt && rt < n);
+    auto par = parents();
+    int v = rt, previous = -1;
+    while (v != -1)
+    {
+      int next = par[v];
+      par[v] = previous;
+      previous = v;
+      v = next;
+    }
+    return RootedTree(n, par);
   }
 
   // v が属する heavy path の先頭を返す
@@ -183,7 +191,7 @@ public:
   }
 
   // v から根までのパスで通る頂点の列
-  vc<int> path_to_root(int v) const
+  vc<int> path_vertex_to_root(int v) const
   {
     assert(0 <= v && v < n);
     vc<int> res = {v};
@@ -191,14 +199,14 @@ public:
     int rt = root();
     while (v != rt)
     {
-      int p = parent(v);
+      int p = parent_or_self(v);
       res.eb(p);
       v = p;
     }
     return res;
   }
   // u から v までのパスで通る頂点の列
-  vc<int> path(int u, int v) const
+  vc<int> path_vertex(int u, int v) const
   {
     assert(0 <= u && u < n);
     assert(0 <= v && v < n);
@@ -207,13 +215,13 @@ public:
     {
       if (dep[u] > dep[v])
       {
-        int p = parent(u);
+        int p = parent_or_self(u);
         pu.eb(p);
         u = p;
       }
       else
       {
-        int p = parent(v);
+        int p = parent_or_self(v);
         pv.eb(p);
         v = p;
       }
@@ -240,7 +248,7 @@ public:
     {
       if (v == rt)
         continue;
-      int p = parent(v);
+      int p = parent_or_self(v);
       int in_idx = 2 * pre[v] - dep[v] - 1;
       int out_idx = 2 * post[v] - dep[v] - 2;
       bp[in_idx] = '(', vs[in_idx + 1] = v;
@@ -421,7 +429,7 @@ public:
     return la(v, d_ul + d_vl - k);
   }
 
-  // costs[v] := (parent(v), v) のコスト としたときの、各頂点の深さ
+  // costs[v] を親から v への辺のコストとしたときの各頂点の重み付き深さ
   // costs[root()] は参照されない
   // edge_to_vertex_values で辺の値を頂点番号順に変換できる
   template <class T>
@@ -432,7 +440,7 @@ public:
     costs[root()] = 0;
     rep(i, 1, n)
     {
-      int v = vs[i], p = parent(v);
+      int v = vs[i], p = parent_or_self(v);
       costs[v] += costs[p];
     }
     return costs;
@@ -453,7 +461,6 @@ public:
   class PathRange
   {
   private:
-    // 各端点から根までの light edge 数は log2(n) 以下。
     static constexpr int capacity = 2 * numeric_limits<int>::digits;
     array<tuple<int, int, bool>, capacity> intervals;
     int count = 0;

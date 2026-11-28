@@ -4,6 +4,8 @@
 
 木のオイラーツアー
 
+次数・隣接頂点番号の XOR の構築と葉の削除は [LeafPruning](../graph/leaf_pruning.md) と共通の内部処理を使う。
+
 ## 使用例
 
 ```cpp
@@ -140,10 +142,10 @@ int parent(int v)
 
 - $O(1)$
 
-#### path_to_root
+#### path_vertex_to_root
 
 ```cpp
-vc<int> path_to_root(int v)
+vc<int> path_vertex_to_root(int v)
 ```
 
 `v` から根までのパス上の頂点を、`v` から根へ向かう順に返す。両端を含む。
@@ -156,10 +158,10 @@ vc<int> path_to_root(int v)
 
 - 時間：$O(\mathrm{depth}(v))$
 
-#### path
+#### path_vertex
 
 ```cpp
-vc<int> path(int u, int v)
+vc<int> path_vertex(int u, int v)
 ```
 
 `u` から `v` までのパス上の頂点を順に返す。両端を含む。

@@ -132,19 +132,35 @@ $T$ 回呼んだとき、
 #### factorize
 
 ```cpp
-vc<PrimePower<P=int>> factorize(n)
+template <class P = int>
+static FactorRange<P> factorize(int n);
 ```
 
-$n$ の素因数分解を返す。
+$n$ の素因数分解を素因数の昇順に列挙する範囲を返す。
+範囲は元の整数だけを保持し、因数列の動的確保を使わない。
+`begin()` ごとに独立した走査を開始できる。
+
+```cpp
+const auto fac = LinearSieve::factorize(12);
+for (auto pp : fac) PRINT(pp.p, pp.e, pp.pe);
+auto ds = divisors_unsorted(fac);
+vc<PrimePower<int>> copied = fac;
+```
+
+値の型は `PrimePower<P>`。`begin()`・`end()`・`empty()` を持ち、$n=1$ の範囲は空。
+範囲オブジェクトの破棄後も取得済みのイテレータを使える。
+篩の共有テーブルを拡張しても、範囲とイテレータは引き続き使える。
 
 ##### 制約
 
 - $n \geq 1$
+- `P` は、列挙する素因数と素べきを表現できる整数型
 
 ##### 計算量
 
-$T$ 個の値 $n_1, \dots, n_T$ について呼んだとき、
+$T$ 個の値 $n_1, \dots, n_T$ の範囲を作るとき、
 
-- $\displaystyle O\left(\sum_{i=1}^T \frac{\log n_i}{\log\log n_i} + \max(n) \right)$
+- $O(T + \max(n))$
 
-この計算量は、$n$ の異なる素因数の個数 $\omega(n)$ が $O\left(\dfrac{\log n}{\log\log n}\right)$ であることから
+- `begin()`・`end()`・`empty()`・イテレータの操作：$O(1)$
+- $n$ の範囲を最後まで列挙・配列化：$O(\omega(n))$。$\omega(n)$ は異なる素因数の個数。

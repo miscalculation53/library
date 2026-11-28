@@ -83,8 +83,20 @@ void swap_rows(int i, int j)
 
 - 成分アクセス・行ビュー取得：$O(1)$。
 - 行のコピー・XOR・交換・全ビット操作・集計：$O(W_m)$。
-- 区間操作：区間長を $l$ として $O(1+l/w)$。
+- 区間操作：区間長を $l$ として $O(\lceil l/w\rceil)$。
 - ビット検索：$O(W_m)$。
+
+#### transpose
+
+```cpp
+MatrixMod2Dynamic transpose() const;
+```
+
+行数と列数を入れ替えた転置行列を返す。
+
+##### 計算量
+
+- $O(nm)$。
 
 #### 演算・累乗
 

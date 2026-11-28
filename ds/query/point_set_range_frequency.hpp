@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../fenwick_tree/fenwick_tree_01.hpp"
@@ -22,6 +24,8 @@ private:
   vc<T> vs;
 
 public:
+  CPP_DUMP_DEFINE_DATA(n, qs, vs);
+
   PointSetRangeFrequency() {}
   PointSetRangeFrequency(const vc<T> &a) : n(a.size()), vs(a) {}
 
@@ -37,6 +41,12 @@ public:
   {
     assert(0 <= l && l <= r && r <= n);
     qs.eb(Q(l, r, x));
+  }
+  template <class L, class R>
+  void range_frequency_relaxed(L l, R r, const T &x)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    range_frequency(a, b, x);
   }
 
   // クエリにまとめて答える
@@ -84,7 +94,6 @@ public:
     }
     CSR<int> csr(counts);
     csr.get_elist() = move(positions);
-    // 値ごとの添字列を平坦につなぎ、1本の01列として管理する。
     vc<bool> initial(csr.get_elist().size());
     vc<int> current(handles.begin(), handles.begin() + n);
     for (int h : current) initial[h] = true;

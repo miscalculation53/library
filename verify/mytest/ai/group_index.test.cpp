@@ -72,7 +72,7 @@ void check(const vc<T> &a, const vc<T> &queries)
       {
         I count = 0;
         repi(j, n) if (i <= j && j < r && a[j] == value) ++count;
-        assert(grp.in_cnt(value, i, r) == count);
+        assert(grp.range_cnt(value, i, r) == count);
       }
     }
   }
@@ -88,7 +88,7 @@ void check_default()
   assert(grp.to_vv().empty() && grp.to_csr().size() == 0);
   assert(grp.idxs(5).empty());
   assert(grp.lt_max(5, 0) == -1 && grp.geq_min(5, 0) == 0);
-  assert(grp.in_cnt(5, 0, 1) == 0);
+  assert(grp.range_cnt(5, 0, 1) == 0);
   grp = Group(vc<int>{2, 0, 2});
   assert((grp.idxs(2).to_v() == vc<int>{0, 2}));
   auto copy = grp;
@@ -124,13 +124,13 @@ void check_search_boundaries(int n, int k)
     expected[a[i]].push_back(I(i));
   }
   const GroupIndex<int, true, I> grp(a);
-  static_assert(is_same_v<decltype(grp.in_cnt(0, 0, 1)), I>);
+  static_assert(is_same_v<decltype(grp.range_cnt(0, 0, 1)), I>);
   const vc<int> boundaries{INT_MIN, -1, 0, 1, 63, 64, 65, n / 2, n - 1, n, n + 1, INT_MAX};
   for (int value = -1; value <= k; ++value)
   {
     const vc<I> &is = expected[value];
     assert(grp.idxs(value).to_v() == is);
-    assert(grp.in_cnt(value, 2, 1) == 0);
+    assert(grp.range_cnt_relaxed(value, 2, 1) == 0);
     for (int p : boundaries)
     {
       I lo = lower_bound(ALL(is), p) - is.begin();
@@ -142,7 +142,7 @@ void check_search_boundaries(int n, int k)
       assert(grp.geq_min(value, p) == (lo == I(is.size()) ? I(n) : is[lo]));
       assert(grp.gt_min(value, p) == (hi == I(is.size()) ? I(n) : is[hi]));
       for (int q : boundaries) if (p <= q)
-        assert(grp.in_cnt(value, p, q) == lower_bound(ALL(is), q) - (is.begin() + lo));
+        assert(grp.range_cnt(value, p, q) == lower_bound(ALL(is), q) - (is.begin() + lo));
     }
   }
 }

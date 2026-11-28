@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 /**
@@ -16,6 +18,8 @@ private:
   void check_node(ll i) const { assert(1 <= i && i < 2 * siz); }
 
 public:
+  CPP_DUMP_DEFINE_DATA(n, siz);
+
   explicit SegmentTreeRange(int n) : n(n), siz(1)
   {
     assert(0 <= n);
@@ -91,7 +95,6 @@ public:
       {
         if (l < r)
         {
-          // 左端の整列条件と残りの長さから、次の最大区間を選ぶ。
           const ll len = min<ll>(lsb_mask(l), bit_floor(r - l));
           i = l / len;
           l += len;
@@ -190,10 +193,23 @@ public:
     assert(0 <= l && l <= r && r <= n);
     return NodeRange<RangeIterator<true>>{RangeIterator<true>(siz + l, siz + r)};
   }
+  template <class L, class R>
+  auto range_to_nodes_from_left_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return range_to_nodes_from_left(a, b);
+  }
+
   auto range_to_nodes_from_bottom(int l, int r) const
   {
     assert(0 <= l && l <= r && r <= n);
     return NodeRange<RangeIterator<false>>{RangeIterator<false>(siz + l, siz + r)};
+  }
+  template <class L, class R>
+  auto range_to_nodes_from_bottom_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return range_to_nodes_from_bottom(a, b);
   }
 
   // i 自身を含む、i と根の間のノード。

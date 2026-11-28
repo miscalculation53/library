@@ -77,8 +77,7 @@ tree.add_segment_index(l, r, 0, -7);  // 座標 -3, 2 に y = -7
 ```cpp
 LiChaoTree<ll, i128, greater<>> max_tree(-100, 101);
 LiChaoTreeCompressed<ll, ll> small_values({-1, 0, 1});
-LiChaoTree<ll, i128, less<>, 1000, 1000000> custom_empty(-10, 11);
-auto empty = custom_empty.query(0);
+auto empty = max_tree.query(0);
 assert(!empty);
 ```
 
@@ -110,8 +109,7 @@ assert(real_tree.query_index(1)->first == 0.375L);  // x = 0.25
 ### LiChaoTree
 
 ```cpp
-template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+template <class T, class U = larger_int_t<T>, class Compare = less<>>
 struct LiChaoTree
 ```
 
@@ -131,9 +129,6 @@ LiChaoTree(T xmin, T xmax)
 - `U` に `T` からの明示変換、加算、乗算、大小比較、符号反転が定義されている
 - `U` が整数型なら符号付きである
 - `Compare` は `less<>`, `less<T>`, `greater<>`, `greater<T>` のいずれか
-
-型引数 `inftyT`, `inftyU` は既存の型指定との互換性のため保持する。
-問い合わせの不在判定には `optional` の値の有無を使う。
 
 ##### 計算量
 
@@ -246,8 +241,7 @@ void clear()
 ### LiChaoTreeCompressed
 
 ```cpp
-template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+template <class T, class U = larger_int_t<T>, class Compare = less<>>
 struct LiChaoTreeCompressed
 ```
 
@@ -267,7 +261,7 @@ explicit LiChaoTreeCompressed(vc<T> xs)
 - `T` に大小比較と等値比較が定義されている
 - `T` が整数型なら符号付きである
 - 係数と座標は有限であり、大小比較が整合的である
-- `U`, `Compare`, `inftyT`, `inftyU` の条件は `LiChaoTree` と同じ
+- `U`, `Compare` の条件は `LiChaoTree` と同じ
 
 ##### 計算量
 
@@ -362,3 +356,18 @@ void clear()
 ##### 計算量
 
 - $O(M)$
+
+#### 制約を緩めた区間操作
+
+```cpp
+add_segment_index_relaxed(l, r, a, b)
+add_segment_relaxed(l, r, a, b)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+`add_segment_index_relaxed` は圧縮後の添字の保持範囲に切り詰める。座標による版は通常版と同じ座標領域を使う。空区間でも登録回数を進めるため、後続の自動 ID は空の登録を含めた呼び出し順に対応する。ID の非負条件は通常版と共通。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

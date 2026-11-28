@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 /**
@@ -20,6 +22,7 @@ private:
   {
     S prod;
     array<Root, 2> child;
+    CPP_DUMP_DEFINE_DATA(prod, child);
     Node(const S &prod, Root left = null, Root right = null) : prod(prod), child{left, right} {}
   };
   ll n;
@@ -140,6 +143,8 @@ private:
 public:
   explicit MeldableSparseSegmentTreePool(ll n = 0) : n(n) { assert(n >= 0); }
 
+  CPP_DUMP_DEFINE_DATA(n, nodes);
+
   ll universe_size() const { return n; }
   size_t node_count() const { return nodes.size(); }
   void reserve(size_t count) { nodes.reserve(count); }
@@ -220,6 +225,13 @@ private:
     assert(0 <= l && l <= r && r <= n);
     return l == r ? M::e() : prod_impl(root, l, r, 0, n);
   }
+  template <class L, class R>
+  S prod_relaxed(Root root, L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return prod(root, a, b);
+  }
+
   S all_prod(Root root) const { check_root(root); return node_prod(root); }
 
   template <class X, class F>
@@ -241,6 +253,12 @@ private:
     };
     if (l < r) dfs(dfs, root, 0, n);
     return x;
+  }
+  template <class X, class L, class R, class G>
+  X prod_apply_relaxed(Root root, L l, R r, X x, G &&apply) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return prod_apply<X>(root, a, b, std::forward<X>(x), apply);
   }
 
   // g(prod(root, l, r)) が true となる最大の r を返す。
@@ -308,6 +326,13 @@ private:
     assert(0 <= l && l <= r && r <= n);
     if (l < r) enumerate_impl(root, l, r, 0, n, f);
   }
+  template <class L, class R, class F>
+  void enumerate_relaxed(Root root, L l, R r, const F &f) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    enumerate(root, a, b, f);
+  }
+
   map<ll, S> content(Root root) const
   {
     map<ll, S> res;
@@ -319,7 +344,7 @@ private:
   void clear(Root &root) { check_root(root); root = null; }
 
 public:
-  // プールへの参照と根を持つ木。複製には clone を使う。
+  // 複製には clone を使う。
   class Tree
   {
     friend struct MeldableSparseSegmentTreePool;
@@ -366,17 +391,28 @@ public:
     Tree clone() const { return Tree(pool, pool->clone(root)); }
 
     S prod(ll l, ll r) const { return pool->prod(root, l, r); }
+    template <class L, class R>
+    S prod_relaxed(L l, R r) const { return pool->prod_relaxed(root, l, r); }
+
     S all_prod() const { return pool->all_prod(root); }
     // i = l, ..., r-1 について x ← apply(x, get(i))
     template <class X, class F>
     X prod_apply(ll l, ll r, X x, F &&apply) const
-    { return pool->prod_apply(root, l, r, std::move(x), apply); }
+    { return pool->template prod_apply<X>(root, l, r, std::forward<X>(x), apply); }
+    template <class X, class L, class R, class G>
+    X prod_apply_relaxed(L l, R r, X x, G &&apply) const
+    { return pool->template prod_apply_relaxed<X>(root, l, r, std::forward<X>(x), apply); }
+
     template <class G>
     ll max_right_ok(ll l, const G &g) const { return pool->max_right_ok(root, l, g); }
     template <class G>
     ll min_left_ok(ll r, const G &g) const { return pool->min_left_ok(root, r, g); }
     template <class F>
     void enumerate(ll l, ll r, const F &f) const { pool->enumerate(root, l, r, f); }
+    template <class L, class R, class F>
+    void enumerate_relaxed(L l, R r, const F &f) const
+    { pool->enumerate_relaxed(root, l, r, f); }
+
     map<ll, S> content() const { return pool->content(root); }
     void clear() { pool->clear(root); }
 

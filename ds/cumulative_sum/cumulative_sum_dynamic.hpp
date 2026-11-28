@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -54,6 +56,13 @@ public:
       s[fixed + 1] = G::op(s[fixed], a[fixed]);
     return s[r];
   }
+  template <class R>
+  S sum_relaxed(R r)
+  {
+    auto [a, b] = relaxed_range(0, r, SZ<int>(this->a));
+    return b == 0 ? G::e() : sum(b);
+  }
+
   // [0, r) を確定し、[l, r) の積を返す。空区間は確定範囲を広げない。
   S sum(int l, int r)
   {
@@ -62,6 +71,12 @@ public:
       return G::e();
     sum(r);
     return G::op(G::inv(s[l]), s[r]);
+  }
+  template <class L, class R>
+  S sum_relaxed(L l, R r)
+  {
+    auto [a, b] = relaxed_range(l, r, SZ<int>(this->a));
+    return a == b ? G::e() : sum(a, b);
   }
 
   vc<S> content() const { return a; }

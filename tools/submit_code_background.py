@@ -16,6 +16,14 @@ import time
 import uuid
 
 from submit_code import atomic_write, comment_record_path
+import submit_code
+
+PRIORITY_BYTE_LIMIT = getattr(submit_code, "PRIORITY_BYTE_LIMIT", 131072)
+
+
+def size_status(size: int) -> dict:
+    return {"below_limit": size < 65536,
+            "below_priority_limit": size < PRIORITY_BYTE_LIMIT}
 
 
 TOOL = Path(__file__).with_name("submit_code.py").resolve()
@@ -142,7 +150,7 @@ class Job:
                 "output_digest": self.expected_output, "complete": False,
             })
             status(self.directory, self.request, "cleaning", bytes=self.published_size,
-                   below_limit=self.published_size < 65536)
+                   **size_status(self.published_size))
 
     def run(self, arguments: list[str], *, checkpoint: Path | None = None) -> None:
         revision = checkpoint.stat() if checkpoint else None
@@ -174,6 +182,30 @@ class Job:
                     os.killpg(process.pid, signal.SIGKILL)
                     process.wait()
 
+    def restore_reuse_record(self, scratch: Path) -> bool:
+        current_path = comment_record_path(scratch)
+        previous_path = comment_record_path(self.output)
+        if not current_path.is_file():
+            return not previous_path.is_file()
+        try:
+            current = read_json(current_path)
+            previous_text = previous_path.read_text()
+            previous = json.loads(previous_text)
+            stamp, _ = submit_code.SubmissionStamp.read(self.output.read_text())
+            if (not isinstance(previous, dict) or not isinstance(current, dict)
+                    or previous.get("source") != str(self.source)
+                    or current.get("source") != str(self.source)
+                    or previous.get("input_digest") != stamp.input_digest
+                    or stamp.source_digest != self.request["source_digest"]
+                    or not isinstance(previous.get("inputs"), dict)
+                    or previous["inputs"].get(str(self.source)) != stamp.source_digest
+                    or previous["inputs"] != current.get("inputs")):
+                return False
+        except (OSError, ValueError, submit_code.ToolError):
+            return False
+        atomic_write(current_path, previous_text)
+        return True
+
     def execute(self) -> None:
         # Keep the include directory stable so repeated runs reuse the compiler's PCH.
         scratch = self.directory / "work.cpp"
@@ -181,18 +213,25 @@ class Job:
             self.update("expanding")
             self.run(["expand", str(self.source), "-o", str(scratch)])
             self.expansion_digest = hashlib.sha256(
-                scratch.read_bytes() + TOOL.read_bytes()
+                (submit_code.expansion_reuse_fingerprint(scratch)
+                 if hasattr(submit_code, "expansion_reuse_fingerprint") else scratch.read_bytes())
+                + TOOL.read_bytes()
+                + (TOOL.with_name("bundle_fast.py").read_bytes()
+                   if TOOL.with_name("bundle_fast.py").is_file() else b"")
+                + (TOOL.with_name("submission_layout.py").read_bytes()
+                   if TOOL.with_name("submission_layout.py").is_file() else b"")
             ).hexdigest()
             with locked(self.directory):
                 self.check()
                 previous = read_json(self.directory / "artifact.json")
                 if (previous.get("expansion_digest") == self.expansion_digest
                         and previous.get("output_digest") == self.expected_output
-                        and self.expected_output is not None):
+                        and self.expected_output is not None
+                        and self.restore_reuse_record(scratch)):
                     self.published_size = self.output.stat().st_size
-                    if previous.get("complete"):
+                    if previous.get("complete") and self.published_size < PRIORITY_BYTE_LIMIT:
                         status(self.directory, self.request, "done", bytes=self.published_size,
-                               below_limit=self.published_size < 65536, reused=True)
+                               **size_status(self.published_size), reused=True)
                         return
                     # An interrupted run of exactly the same expansion can resume from
                     # its last published result, including one already below the limit.
@@ -202,13 +241,15 @@ class Job:
             self.run(["cleanup", str(scratch), "-I", str(self.source.parent)],
                      checkpoint=scratch)
             self.publish(scratch)
+            if self.published_size >= PRIORITY_BYTE_LIMIT:
+                raise RuntimeError("短縮結果が131,072 B未満に達していません。log.txt を確認してください。")
             with locked(self.directory):
                 self.check()
                 previous = read_json(self.directory / "artifact.json")
                 previous["complete"] = True
                 write_json(self.directory / "artifact.json", previous)
                 status(self.directory, self.request, "done", bytes=self.published_size,
-                       below_limit=self.published_size < 65536)
+                       **size_status(self.published_size))
         finally:
             scratch.unlink(missing_ok=True)
 
@@ -289,7 +330,9 @@ def main() -> int:
                     print(f"{output.name}: {phase}")
                     if value.get("bytes") is not None:
                         size = value["bytes"]
-                        print(f"今回の出力: {size:,} B ({'< 65,536 B' if size < 65536 else 'サイズ制限未達'})")
+                        limits = "・".join(f"{limit:,} B {'未満' if size < limit else '以上'}"
+                                          for limit in (PRIORITY_BYTE_LIMIT, 65536))
+                        print(f"今回の出力: {size:,} B ({limits})")
                     if not request.get("stop") and digest(source) != request.get("source_digest"):
                         print("元コードは生成開始時から変更されています。次の実行で再生成します。")
                     if value.get("error"):

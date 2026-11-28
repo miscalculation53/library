@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -17,7 +19,6 @@ struct ImosDynamic
 
 private:
   int built = 0;
-  // 展開済みの部分は値、それより後ろは差分。
   vc<S> d;
 
 public:
@@ -45,6 +46,13 @@ public:
     if (r < n)
       d[r] = G::op(d[r], G::inv(v));
   }
+  template <class L, class R>
+  void add_relaxed(L l, R r, const S &v)
+  {
+    auto [a, b] = relaxed_range(l, r, SZ<int>(d));
+    if (a < b) add(a, b, v);
+  }
+
   // 位置 i の値を v にする。取得済みの位置にも使える。
   void set(int i, const S &v)
   {
@@ -63,7 +71,7 @@ public:
     return d[i];
   }
 
-  // 全体をコピー上で展開し、元の更新可能範囲を保つ。
+  // 元の更新可能範囲を保つ。
   vc<S> content() const
   {
     auto copy = *this;

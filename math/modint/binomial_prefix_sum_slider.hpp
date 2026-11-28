@@ -16,6 +16,7 @@ private:
 public:
   int l = 0, r = 0;
   mint sum = 1;
+  CPP_DUMP_DEFINE_DATA(l, r, sum);
 
   BinomialPrefixSumSlider(int max_n = 0)
   {
@@ -25,7 +26,6 @@ public:
     inv2 = mint(mint::mod() / 2 + 1);
   }
 
-  // l = n, r = k, sum = C(l, 0) + ... + C(l, r)
   void lpp()
   {
     assert(l + 1 < mint::mod());

@@ -1,101 +1,65 @@
 #pragma once
 
-#include "internal_convex_polygon.hpp"
+#include "convex_polyhedron_2d.hpp"
 
 /**
  * @brief 凸領域を保持して半平面で繰り返し切断
  * @docs docs/geometry/convex_cut.md
  */
 
-template <class T = ld> class ConvexCut
+// T: 切断直線の端点・初期多角形の座標の型
+// Calc: 半平面の係数と法線の行列式を表す型。
+// 入力する整数座標の最大絶対値を H>=1 とすると、構築・切断・分類には 8H^2 が収まれば十分。
+// 有理数と一次式の値域条件は ConvexPolyhedron2D を参照。
+template <class T = ld, class Calc = geometry_detail::convex_calculation_t<T>>
+class ConvexCut
 {
 public:
-  using value_type = geometry_field_t<T>;
-  using P = Point<value_type>;
+  using Polyhedron = ConvexPolyhedron2D<T, Calc>;
+  using value_type = typename Polyhedron::value_type;
+  using P = typename Polyhedron::P;
 
 private:
-  struct Vertex
-  {
-    P point;
-    Line<T> incoming;
-  };
-  vector<Vertex> vertices;
-
-  static P reduced(P p)
-  {
-    if constexpr (is_rational_v<value_type>)
-    {
-      auto x = p.x.reduced(), y = p.y.reduced();
-      p.x = value_type(x.first, x.second);
-      p.y = value_type(y.first, y.second);
-    }
-    return p;
-  }
+  Polyhedron region;
 
 public:
-  explicit ConvexCut(const T &sp = T(100000), geometry_real_t<T> eps = EPS)
+  // 全平面から切断を始める。
+  ConvexCut() = default;
+
+  // 与えた凸多角形から切断を始める。空・一点・線分に対応する。
+  explicit ConvexCut(const vector<Point<T>> &p, ld eps = EPS) : region(p, eps) {}
+  explicit ConvexCut(const Polyhedron &p) : region(p) {}
+
+  // 向き付き直線の左側を残す。直線上を含み、非有界な結果も保持する。
+  void cut(const Line<T> &line, ld eps = EPS) { region.cut(left_halfplane<Calc>(line), eps); }
+  void cut(const Point<T> &a, const Point<T> &b, ld eps = EPS) { cut(Line<T>(a, b), eps); }
+
+  // 現在の凸多面集合を返す。参照は cut・代入・破棄まで有効。
+  const Polyhedron &polyhedron() const { return region; }
+  bool empty() const { return region.empty(); }
+  bool is_bounded() const { return region.is_bounded(); }
+  size_t size() const { return region.finite_vertex_count(); }
+
+  // 有界なら現在の多角形を返す。非有界なら nullopt、空集合は値ありの空配列。
+  // Coordinate: 返す座標型。各分子・分母が収まること。
+  template <class Coordinate = value_type> optional<Polygon<Coordinate>> polygon() const
+  { return region.template polygon<Coordinate>(); }
+
+  // 有界な結果の頂点列を、始点が (y,x) 最小になるように返す。
+  // Coordinate: 返す座標型。各分子・分母が収まること。
+  template <class Coordinate = value_type> vector<Point<Coordinate>> nw_poly() const
   {
-    assert(T(0) <= sp);
-    *this = ConvexCut(vector<Point<T>>{{-sp, -sp}, {sp, -sp}, {sp, sp}, {-sp, sp}}, eps);
-  }
-  explicit ConvexCut(const vector<Point<T>> &p, geometry_real_t<T> eps = EPS)
-  {
-    auto q = geometry_detail::normalize_convex_polygon(p, eps);
-    vertices.reserve(q.size());
-    for (size_t i = 0; i < q.size(); ++i)
-    {
-      // 一点の領域では incoming は使わない。
-      Line<T> edge = q.size() == 1 ? Line<T>() : Line<T>(q[(i + q.size() - 1) % q.size()], q[i]);
-      vertices.push_back({reduced(q[i].template cast<value_type>()), edge});
-    }
+    auto p = region.template polygon<Coordinate>();
+    assert(p); reorder_polygon(*p);
+    return std::move(*p);
   }
 
-  void cut(const Line<T> &line, geometry_real_t<T> eps = EPS)
+  // 表示用に、有界性・有限頂点・後退方向・半平面を返す。
+  auto content() const
   {
-    if (vertices.empty()) return;
-    auto l = line.template cast<value_type>();
-    vector<Vertex> next;
-    next.reserve(vertices.size() + 1);
-    auto append = [&](const P &p, const Line<T> &incoming)
-    {
-      if (next.empty() || !almost_equal(next.back().point, p, eps)) next.push_back({p, incoming});
-    };
-    int a_side = orientation(l.a, l.b, vertices.back().point, eps);
-    for (size_t i = 0; i < vertices.size(); ++i)
-    {
-      const auto &b = vertices[i];
-      int b_side = orientation(l.a, l.b, b.point, eps);
-      if (a_side * b_side < 0)
-      {
-        // 新しい頂点は、元の境界直線と今回の切断直線から直接作る。
-        P p = reduced(geometry_detail::line_crossing(b.incoming.a, b.incoming.b, line.a, line.b));
-        append(p, a_side < 0 ? line : b.incoming);
-      }
-      if (b_side >= 0)
-      {
-        // 外側から境界上の頂点に入る辺は、切断直線上に置き換わる。
-        append(b.point, a_side < 0 && b_side == 0 ? line : b.incoming);
-      }
-      a_side = b_side;
-    }
-    if (next.size() > 1 && almost_equal(next.front().point, next.back().point, eps))
-    {
-      next.front().incoming = next.back().incoming;
-      next.pop_back();
-    }
-    vertices.swap(next);
+    vector<typename Polyhedron::IntersectionPoint> points;
+    points.reserve(region.finite_vertex_count());
+    for (auto p : region.vertex_intersections()) points.push_back(std::move(p));
+    return tuple{region.is_bounded(), std::move(points), region.recession_directions(), region.halfplanes()};
   }
-  void cut(const Point<T> &a, const Point<T> &b, geometry_real_t<T> eps = EPS)
-  { cut(Line<T>(a, b), eps); }
-  bool empty() const { return vertices.empty(); }
-  size_t size() const { return vertices.size(); }
-  vector<P> nw_poly() const
-  {
-    vector<P> p;
-    p.reserve(vertices.size());
-    for (const auto &v : vertices) p.push_back(v.point);
-    reorder_polygon(p);
-    return p;
-  }
-  vector<P> content() const { return nw_poly(); }
 };

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../utils/relaxed_range.hpp"
+
 #include "../../template/template_all_but_modint.hpp"
 
 #include "../../algebra/algebra_basic_ops.hpp"
@@ -32,12 +34,25 @@ public:
     assert(0 <= r && r <= n);
     return s[r];
   }
+  template <class R>
+  S sum_relaxed(R r) const
+  {
+    auto [a, b] = relaxed_range(0, r, max(0, SZ<int>(s) - 1));
+    return b == 0 ? G::e() : sum(b);
+  }
+
   // [l, r)
   S sum(int l, int r) const
   {
     const int n = SZ<int>(s) - 1;
     assert(0 <= l && l <= r && r <= n);
     return G::op(G::inv(s[l]), s[r]);
+  }
+  template <class L, class R>
+  S sum_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, max(0, SZ<int>(s) - 1));
+    return a == b ? G::e() : sum(a, b);
   }
 
   vc<S> content() const

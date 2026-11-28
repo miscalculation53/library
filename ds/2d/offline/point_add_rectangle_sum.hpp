@@ -28,6 +28,8 @@ private:
   int qn = 0;
 
 public:
+  CPP_DUMP_DEFINE_DATA(qs);
+
   // (x, y) に重み w の点を追加
   void point_add(I x, I y, const S &w) { qs.eb(P(x, y, w)); }
   // 前の rectangle sum のクエリを参照した重みの点を追加
@@ -126,8 +128,10 @@ private:
   int qn = 0;
 
 public:
+  CPP_DUMP_DEFINE_DATA(qs);
+
   // (x, y) に重み w の点を追加
-  void point_add(I x, I y, const S &w) { qs.eb(P(x, y, w)); }
+  void point_add(I x, I y, const S &w) { qs.eb(in_place_index<0>, x, y, w); }
   // 前の rectangle sum のクエリを参照した重みの点を追加
   // f は S(S) で、res[qi] を引数にとり、重みを返す関数
   template <class F>
@@ -135,14 +139,21 @@ public:
   {
     int fi = fs.size();
     fs.eb(move(f));
-    qs.eb(PF(x, y, qi, fi));
+    qs.eb(in_place_index<1>, x, y, qi, fi);
   }
   // [lx, rx) × [ly, ry) の重み和を答えるクエリを追加
   void rectangle_sum(I lx, I rx, I ly, I ry)
   {
-    qs.eb(Q(lx, rx, ly, ry));
+    assert(!(rx < lx) && !(ry < ly));
+    qs.eb(in_place_index<2>, lx, rx, ly, ry);
     qn++;
   }
+  void rectangle_sum_relaxed(I lx, I rx, I ly, I ry)
+  {
+    if (!(lx < rx) || !(ly < ry)) rx = lx, ry = ly;
+    rectangle_sum(lx, rx, ly, ry);
+  }
+
   // クエリにまとめて答える
   vc<S> run()
   {
@@ -155,7 +166,7 @@ public:
       int mi = li;
       repi(i, l, m)
       {
-        if (holds_alternative<Q>(qs[i]))
+        if (qs[i].index() == 2)
           mi++;
       }
       dfs(dfs, l, m, li, mi);
@@ -165,9 +176,9 @@ public:
         bool has_point = false;
         repi(i, l, m)
         {
-          if (holds_alternative<P>(qs[i]))
+          if (qs[i].index() == 0)
           {
-            cauto & [ x, y, w ] = get<P>(qs[i]);
+            cauto & [ x, y, w ] = get<0>(qs[i]);
             rs.point_add(x, y, w);
             has_point = true;
           }
@@ -176,9 +187,9 @@ public:
         {
           repi(i, m, r)
           {
-            if (holds_alternative<Q>(qs[i]))
+            if (qs[i].index() == 2)
             {
-              cauto & [ lx, rx, ly, ry ] = get<Q>(qs[i]);
+              cauto & [ lx, rx, ly, ry ] = get<2>(qs[i]);
               rs.rectangle_sum(lx, rx, ly, ry);
             }
           }
@@ -188,14 +199,14 @@ public:
       }
       repi(i, m, r)
       {
-        if (holds_alternative<PF>(qs[i]))
+        if (qs[i].index() == 1)
         {
-          auto [x, y, qi, fi] = get<PF>(qs[i]);
+          auto [x, y, qi, fi] = get<1>(qs[i]);
           if (li <= qi && qi < mi)
           {
             S w = fs[fi](res[qi]);
             fs[fi] = {};
-            qs[i] = P(x, y, w);
+            qs[i].template emplace<0>(x, y, w);
           }
         }
       }

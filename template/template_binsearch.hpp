@@ -123,11 +123,19 @@ inline auto geq_cnt(const V &v, const Value &val, Comp comp = {}, Proj proj = {}
 { return SZ<T>(v) - LB<T>(v, val, comp, proj); }
 // l <= v[i] < r となる i の個数
 template <class T = ll, class V, class L, class R, class Comp = DEFAULT_COMP, class Proj = identity>
-inline auto in_cnt(const V &v, L l, R r, Comp comp = {}, Proj proj = {})
+inline auto range_cnt(const V &v, L l, R r, Comp comp = {}, Proj proj = {})
 -> enable_if_t<is_random_access_iterator_v<typename V::iterator>, T>
 {
-  if (l > r)
-    return 0;
+  assert(!comp(r, l));
+  return lt_cnt<T>(v, r, comp, proj) - lt_cnt<T>(v, l, comp, proj);
+}
+
+// 比較順で [l, r) に入る要素数。逆転区間は 0 を返す。
+template <class T = ll, class V, class L, class R, class Comp = DEFAULT_COMP, class Proj = identity>
+inline auto range_cnt_relaxed(const V &v, L l, R r, Comp comp = {}, Proj proj = {})
+-> enable_if_t<is_random_access_iterator_v<typename V::iterator>, T>
+{
+  if (!comp(l, r)) return T(0);
   return lt_cnt<T>(v, r, comp, proj) - lt_cnt<T>(v, l, comp, proj);
 }
 

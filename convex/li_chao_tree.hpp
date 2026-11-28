@@ -1,6 +1,6 @@
 #pragma once
 
-// Uses exact integer intermediates.
+#include "../utils/relaxed_range.hpp"
 
 #include <optional>
 
@@ -8,7 +8,6 @@
 #include "../utils/is_integral_ext.hpp"
 #include "../utils/larger_int.hpp"
 #include "../utils/make_unsigned_ext.hpp"
-#include "../utils/resolved_infty.hpp"
 
 /**
  * @brief Li Chao Tree（動的・座標圧縮）
@@ -53,7 +52,7 @@ namespace li_chao_tree_detail
     static U output(const Type &result) { return U(result); }
   };
 
-  template <class T, class U, class Compare, auto inftyT, auto inftyU>
+  template <class T, class U, class Compare>
   struct Traits
   {
     static_assert(!is_integral_ext<T> || is_signed_ext<T>);
@@ -110,10 +109,10 @@ namespace li_chao_tree_detail
 
   enum class Direction { done, left, right };
 
-  template <class T, class U, class Compare, auto inftyT, auto inftyU>
+  template <class T, class U, class Compare>
   class CandidateBank
   {
-    using Tr = Traits<T, U, Compare, inftyT, inftyU>;
+    using Tr = Traits<T, U, Compare>;
     using Line = typename Tr::Line;
     vc<Line> lines;
 
@@ -129,6 +128,8 @@ namespace li_chao_tree_detail
     }
 
   public:
+    CPP_DUMP_DEFINE_DATA(lines);
+
     void reserve(int count) { lines.reserve(count); }
     void clear() { lines.clear(); }
     const Line &get(int slot) const { return lines[slot]; }
@@ -202,21 +203,23 @@ namespace li_chao_tree_detail
   };
 }
 
-template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+// T: ax + b の係数 a,b とクエリ座標 x の型
+// U: 問い合わせで返す ax + b の値の型
+template <class T, class U = larger_int_t<T>, class Compare = less<>>
 struct LiChaoTree
 {
   static_assert(is_integral_ext<T> && is_signed_ext<T>);
   using Line = LiChaoTreeLine<T>;
 
 private:
-  using Traits = li_chao_tree_detail::Traits<T, U, Compare, inftyT, inftyU>;
+  using Traits = li_chao_tree_detail::Traits<T, U, Compare>;
   using Direction = li_chao_tree_detail::Direction;
-  using Bank = li_chao_tree_detail::CandidateBank<T, U, Compare, inftyT, inftyU>;
+  using Bank = li_chao_tree_detail::CandidateBank<T, U, Compare>;
   struct Node
   {
     int candidate = -1;
     int child[2] = {-1, -1};
+    CPP_DUMP_DEFINE_DATA(candidate, child);
   };
   T xmin, xmax;
   Bank bank;
@@ -289,6 +292,8 @@ public:
     nodes.reserve(n);
     bank.reserve(n);
   }
+  CPP_DUMP_DEFINE_DATA(xmin, xmax, bank, nodes);
+
   void add_line(T a, T b) { add_line(a, b, add_cnt); }
   void add_line(T a, T b, int id)
   {
@@ -309,6 +314,13 @@ public:
       add_range(0, xmin, T(xmax - 1), l, T(r - 1), {a, b, id}, original_id);
     }
   }
+  void add_segment_relaxed(T l, T r, T a, T b) { add_segment_relaxed(l, r, a, b, add_cnt); }
+  void add_segment_relaxed(T l, T r, T a, T b, int id)
+  {
+    if (r < l) r = l;
+    add_segment(l, r, a, b, id);
+  }
+
   optional<pair<U, Line>> query(T x) const
   {
     assert(xmin <= x && x < xmax);
@@ -335,16 +347,17 @@ public:
   }
 };
 
-template <class T, class U = larger_int_t<T>, class Compare = less<>,
-          auto inftyT = nullptr, auto inftyU = nullptr>
+// T: ax + b の係数 a,b とクエリ座標 x の型
+// U: 問い合わせで返す ax + b の値の型
+template <class T, class U = larger_int_t<T>, class Compare = less<>>
 struct LiChaoTreeCompressed
 {
   using Line = LiChaoTreeLine<T>;
 
 private:
-  using Traits = li_chao_tree_detail::Traits<T, U, Compare, inftyT, inftyU>;
+  using Traits = li_chao_tree_detail::Traits<T, U, Compare>;
   using Direction = li_chao_tree_detail::Direction;
-  using Bank = li_chao_tree_detail::CandidateBank<T, U, Compare, inftyT, inftyU>;
+  using Bank = li_chao_tree_detail::CandidateBank<T, U, Compare>;
   vc<T> xs;
   Bank bank;
   vc<int> candidates;
@@ -419,6 +432,8 @@ public:
   {
     return std::lower_bound(xs.begin(), xs.end(), x) - xs.begin();
   }
+  CPP_DUMP_DEFINE_DATA(xs, bank, candidates);
+
   void add_line(T a, T b) { add_line(a, b, add_cnt); }
   void add_line(T a, T b, int id)
   {
@@ -436,6 +451,13 @@ public:
     assert(l <= r);
     add_segment_index(lower_bound(l), lower_bound(r), a, b, id);
   }
+  void add_segment_relaxed(T l, T r, T a, T b) { add_segment_relaxed(l, r, a, b, add_cnt); }
+  void add_segment_relaxed(T l, T r, T a, T b, int id)
+  {
+    if (r < l) r = l;
+    add_segment(l, r, a, b, id);
+  }
+
   void add_segment_index(int l, int r, T a, T b) { add_segment_index(l, r, a, b, add_cnt); }
   void add_segment_index(int l, int r, T a, T b, int id)
   {
@@ -447,6 +469,18 @@ public:
       add_range(0, 0, int(xs.size()) - 1, l, r - 1, {a, b, id}, original_id);
     }
   }
+  template <class L, class R>
+  void add_segment_index_relaxed(L l, R r, T a, T b)
+  {
+    add_segment_index_relaxed(l, r, a, b, add_cnt);
+  }
+  template <class L, class R>
+  void add_segment_index_relaxed(L l, R r, T a, T b, int id)
+  {
+    auto [first, last] = relaxed_range(l, r, int(xs.size()));
+    add_segment_index(first, last, a, b, id);
+  }
+
   optional<pair<U, Line>> query(const T &x) const
   {
     assert(!xs.empty());

@@ -10,12 +10,7 @@
 
 ```cpp
 using Candidate = pair<ll, int>; // (値, 色)
-struct SameColor {
-  bool operator()(const Candidate &a, const Candidate &b) const {
-    return a.second == b.second;
-  }
-};
-using Best = TopKArray<Candidate, 2, greater<Candidate>, SameColor>;
+using Best = TopKArray<Candidate, 2, greater<Candidate>, SameSecond>;
 Best best;
 best.add({10, 1});
 best.add({9, 1});  // 同じ色で劣るので保持しない
@@ -34,7 +29,7 @@ best.add({8, 2});
 無効な状態は候補として追加せず、番兵の色や $-\infty$ を必須にしない。
 
 ```cpp
-using M = TopKArrayMonoid<Candidate, 2, greater<Candidate>, SameColor>;
+using M = TopKArrayMonoid<Candidate, 2, greater<Candidate>, SameSecond>;
 auto merged = M::op(left, right);
 ```
 
@@ -45,6 +40,18 @@ auto merged = M::op(left, right);
 圧縮した DP が正しいことは、遷移ごとに確かめる必要がある。
 
 ## 詳細なドキュメント
+
+### キーの同値判定
+
+- `SameMember<&T::member>` は指定したデータメンバの値を `==` で比較する。
+- `SameTupleElement<I>` は `std::get<I>` で取得した要素を `==` で比較する。添字 `I` は 0 始まり。
+- `SameSecond` は `SameTupleElement<1>` の別名。上の例では `SameMember<&Candidate::second>` と同じ判定をする。
+
+```cpp
+using CandidateWithVertex = tuple<ll, int, int>; // (値, 頂点, 色)
+using BestByColor = TopKArray<CandidateWithVertex, 2, greater<CandidateWithVertex>,
+                              SameTupleElement<2>>;
+```
 
 ### TopKArray
 

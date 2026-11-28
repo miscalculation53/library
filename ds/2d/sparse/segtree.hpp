@@ -22,8 +22,6 @@ struct CumulativeSum;
 // 点更新は、構築時に与えた点の添字 point_id で指定する
 // セグメント木にデータ構造 D<M> を載せる
 // D のデフォルトは SegmentTree
-// CumulativeSum は静的な可換群の矩形和として構築する
-// その他の D はセグメント木の各ノードに載せる
 // D<M> に set, get があるなら set, get が使える
 // M: 可換モノイド
 // I: 座標の型
@@ -255,14 +253,18 @@ public:
     }
     else
     {
+      assert(ly <= ry);
       int xi = LB(xs, x);
       if (xi == n || xs[xi] != x)
         return M::e();
-      assert(ly <= ry);
       const auto row = levels[0].ys[xi];
       return sparse_2d::range_sum(dss[siz + xi], LB(row, ly), LB(row, ry));
 
     }
+  }
+  S sum_relaxed(I x, I ly, I ry) const
+  {
+    return ly < ry ? sum(x, ly, ry) : M::e();
   }
 
   // [lx, rx) × [ly, ry)
@@ -302,6 +304,10 @@ public:
       return res;
 
     }
+  }
+  S sum_relaxed(I lx, I rx, I ly, I ry) const
+  {
+    return lx < rx && ly < ry ? sum(lx, rx, ly, ry) : M::e();
   }
 
   // すべての点の重み和を求める
@@ -350,5 +356,5 @@ namespace cpp_dump::_detail
         indent, last_line_length, current_depth, fail_on_newline, command);
   }
 
-} // namespace cpp_dump::_detail
+}
 #endif

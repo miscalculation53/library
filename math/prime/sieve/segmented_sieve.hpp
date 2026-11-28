@@ -99,20 +99,122 @@ public:
   Iterator end() const { return Iterator(); }
 };
 
+class SegmentedFactorization
+{
+  friend SegmentedFactorization segmented_factorize(ll l, ll r);
+  vc<int> offsets_;
+  vc<PrimePower<ll>> values_;
+
+  SegmentedFactorization(int rows, vc<int> owners, vc<PrimePower<ll>> values)
+    : offsets_(rows + 1), values_(std::move(values))
+  {
+    for (int owner : owners) ++offsets_[owner + 1];
+    partial_sum(offsets_.begin(), offsets_.end(), offsets_.begin());
+    {
+      auto next = offsets_;
+      for (int &owner : owners) owner = next[owner]++;
+    }
+    for (int i = 0; i < int(owners.size()); ++i)
+      while (owners[i] != i)
+      {
+        const int j = owners[i];
+        swap(values_[i], values_[j]);
+        swap(owners[i], owners[j]);
+      }
+  }
+
+public:
+  using value_type = FactorizationView<ll>;
+
+  class Iterator
+  {
+    friend class SegmentedFactorization;
+    const SegmentedFactorization *owner_ = nullptr;
+    size_t index_ = 0;
+    Iterator(const SegmentedFactorization *owner, size_t index) : owner_(owner), index_(index) {}
+
+  public:
+    using iterator_category = internal::factorization_multipass_iterator_tag;
+    using iterator_concept = forward_iterator_tag;
+    using value_type = FactorizationView<ll>;
+    using difference_type = ptrdiff_t;
+    using pointer = void;
+    using reference = value_type;
+    Iterator() = default;
+    value_type operator*() const { return (*owner_)[index_]; }
+    Iterator &operator++() { ++index_; return *this; }
+    Iterator operator++(int) { auto old = *this; ++*this; return old; }
+    bool operator==(const Iterator &other) const { return owner_ == other.owner_ && index_ == other.index_; }
+    bool operator!=(const Iterator &other) const { return !(*this == other); }
+    CPP_DUMP_DEFINE_DATA(owner_, index_);
+  };
+
+  SegmentedFactorization() = default;
+  SegmentedFactorization(const SegmentedFactorization &) = default;
+  SegmentedFactorization &operator=(const SegmentedFactorization &) = default;
+  SegmentedFactorization(SegmentedFactorization &&other) noexcept
+    : offsets_(std::move(other.offsets_)), values_(std::move(other.values_))
+  { other.offsets_.clear(); other.values_.clear(); }
+  SegmentedFactorization &operator=(SegmentedFactorization &&other) noexcept
+  {
+    if (this != &other)
+    {
+      offsets_ = std::move(other.offsets_);
+      values_ = std::move(other.values_);
+      other.offsets_.clear();
+      other.values_.clear();
+    }
+    return *this;
+  }
+  size_t size() const { return offsets_.empty() ? 0 : offsets_.size() - 1; }
+  bool empty() const { return size() == 0; }
+  value_type operator[](size_t i) const
+  {
+    assert(i < size());
+    const auto first = offsets_[i] ? values_.data() + offsets_[i] : values_.data();
+    return {first, size_t(offsets_[i + 1] - offsets_[i])};
+  }
+  Iterator begin() const { return Iterator(this, 0); }
+  Iterator end() const { return Iterator(this, size()); }
+  operator vvc<PrimePower<ll>>() const
+  {
+    vvc<PrimePower<ll>> result;
+    result.reserve(size());
+    for (const auto row : *this) result.emplace_back(row.begin(), row.end());
+    return result;
+  }
+};
+
 // res[x - l] に x の素因数分解を、素因数の昇順で格納する。
-vvc<PrimePower<ll>> segmented_factorize(ll l, ll r)
+SegmentedFactorization segmented_factorize(ll l, ll r)
 {
   const auto range = segmented_sieve(l, r);
-  vvc<PrimePower<ll>> res(r - l + 1);
+  const int n = r - l + 1;
+  const auto primes = LinearSieve::primes(int(iroot(r, 2)));
+  size_t capacity = n;
+  if (size_t(n) >= primes.size<size_t>())
+    for (ll p : primes)
+      capacity += r / p - (l - 1) / p - (l <= p && p <= r);
+  vc<unsigned char> seen(n);
+  vc<int> owners;
+  vc<PrimePower<ll>> values;
+  owners.reserve(capacity);
+  values.reserve(capacity);
   for (auto [p, x] : range)
   {
     auto [e, pe, rest] = ord_pow_div(x, p);
-    res[x - l].emplace_back(p, e, pe);
+    owners.push_back(x - l);
+    values.emplace_back(p, e, pe);
+    seen[x - l] = 1;
   }
-  for (size_t i = 0; i < res.size(); ++i)
+  for (int i = 0; i < n; ++i)
   {
     const ll x = l + ll(i);
-    if (x >= 2 && res[i].empty()) res[i].emplace_back(x);
+    if (x >= 2 && !seen[i])
+    {
+      owners.push_back(i);
+      values.emplace_back(x, 1, x);
+    }
   }
-  return res;
+  return SegmentedFactorization(n, std::move(owners), std::move(values));
 }

@@ -110,7 +110,7 @@ void resize(int n, bool value = false)
 
 ##### 計算量
 
-- 償却 $O(1+\lvert n-\operatorname{size()}\rvert/w)$
+- 償却 $O(\lceil\lvert n-\operatorname{size()}\rvert/w\rceil)$
 
 #### set / reset / flip
 
@@ -132,7 +132,7 @@ DynamicBitset &flip_range(int l, int r)
 ##### 計算量
 
 - 一点：$O(1)$
-- 区間または全体：$O(1+(r-l)/w)$
+- 区間または全体：$O(\lceil(r-l)/w\rceil)$
 
 #### count / any / none / all
 
@@ -151,7 +151,7 @@ bool all(int l, int r)
 
 ##### 計算量
 
-- $O(1+(r-l)/w)$。引数なしの場合は $O(n/w)$
+- $O(\lceil(r-l)/w\rceil)$。引数なしの場合は $O(n/w)$
 
 #### find_first / find_next / find_last / find_prev
 
@@ -241,7 +241,7 @@ $v(a)=\sum_{i=0}^{n-1} a[i]2^i$ の大小を比較する。
 
 ##### 計算量
 
-- $O(1+n/w)$。大小比較は上位ワードから調べ、異なるワードが見つかると終了する
+- $O(\lceil n/w\rceil)$。大小比較は上位ワードから調べ、異なるワードが見つかると終了する
 
 #### assign_slice / and_slice / or_slice / xor_slice
 
@@ -267,8 +267,8 @@ $k=\min(r-l, b.\operatorname{size}()-bl)$ とし、各 $0\leq i<k$ に対して�
 
 ##### 計算量
 
-- コールバックなし：$O(1+k/w)$
-- コールバックあり：$O(1+k/w+z)$。$z$ は `f` の呼び出し回数
+- コールバックなし：$O(\lceil k/w\rceil)$
+- コールバックあり：$O(\lceil k/w\rceil+z)$。$z$ は `f` の呼び出し回数
 
 #### ワードへのアクセス
 
@@ -287,3 +287,27 @@ DynamicBitset& set_word(int i, Word value)
 ##### 計算量
 
 - $O(1)$。
+
+#### 制約を緩めた区間操作
+
+```cpp
+all_relaxed(l, r)
+and_slice_relaxed(l, r, source, bl)
+any_relaxed(l, r)
+assign_slice_relaxed(l, r, source, bl)
+count_relaxed(l, r)
+flip_range_relaxed(l, r)
+none_relaxed(l, r)
+or_slice_relaxed(l, r, source, bl)
+reset_range_relaxed(l, r)
+set_range_relaxed(l, r, value)
+xor_slice_relaxed(l, r, source, bl)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+空区間では `count_relaxed` は `0`、`any_relaxed` は `false`、`none_relaxed`・`all_relaxed` は `true`。更新は同じオブジェクトへの参照を返す。スライスは元の対応 `source[bl + i - l]` を保ち、左端を切り詰めた分だけ参照元の開始位置も進める。`bl` には通常版と同じ条件を課す。OR 更新のコールバックは、新たに立った保持範囲内のビットにだけ呼ぶ。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。

@@ -20,5 +20,15 @@ int main()
     rs.rectangle_sum(-3, 3, -3, 3);
     assert((rs.run() == vc<ll>{2, 8, 17}));
   }
+  {
+    PointAddRectangleSum<GroupAddSub<int>, int> rs;
+    rs.point_add(0, 0, 2);
+    rs.rectangle_sum(-1, 1, -1, 1);
+    rs.point_add_fn(2, 2, 0, [](int x) { return 3 * x; });
+    rs.rectangle_sum(-3, 3, -3, 3);
+    rs.point_add_fn(-2, -2, 1, [](int x) { return x + 1; });
+    rs.rectangle_sum(-3, 3, -3, 3);
+    assert((rs.run() == vc<int>{2, 8, 17}));
+  }
   cout << "Hello World" << endl;
 }

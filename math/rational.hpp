@@ -5,6 +5,7 @@
 #include "../utils/is_integral_ext.hpp"
 #include "../utils/integer_arithmetic.hpp"
 #include "../utils/larger_int.hpp"
+#include "compare_fraction.hpp"
 
 /**
  * @brief 演算時に gcd を使わない有理数
@@ -146,7 +147,7 @@ public:
       return {num, den};
   }
 
-  Rational operator-() const { return {-num, den}; }
+  Rational operator-() const { return {T(-num), den}; }
 
   Rational operator+() const { return *this; }
 
@@ -175,7 +176,6 @@ public:
     T rhs_num = rhs.num, rhs_den = rhs.den;
     if constexpr (is_integral_ext<T> && !is_same_v<T, bool>)
     {
-      // 交差積が大きくても、最終的な分子が T に収まれば正確に復元できる。
       using C = unsigned_arithmetic_t<T>;
       num = wrapping_cast<T>(C(num) * C(rhs_den) + C(rhs_num) * C(den));
     }
@@ -323,8 +323,13 @@ public:
       return lhs.is_infinite() && rhs.is_infinite() && lhs.num == rhs.num;
     if (lhs.den == rhs.den)
       return lhs.num == rhs.num;
-    using C = larger_int_t<T>;
-    return C(lhs.num) * C(rhs.den) == C(rhs.num) * C(lhs.den);
+    if constexpr (is_integral_ext<T>)
+      return compare_fraction(lhs.num, lhs.den, rhs.num, rhs.den) == 0;
+    else
+    {
+      using C = larger_int_t<T>;
+      return C(lhs.num) * C(rhs.den) == C(rhs.num) * C(lhs.den);
+    }
   }
 
   friend bool operator!=(const Rational &lhs, const Rational &rhs) { return !(lhs == rhs); }
@@ -350,8 +355,13 @@ public:
     }
     if (lhs.den == rhs.den)
       return lhs.num < rhs.num;
-    using C = larger_int_t<T>;
-    return C(lhs.num) * C(rhs.den) < C(rhs.num) * C(lhs.den);
+    if constexpr (is_integral_ext<T>)
+      return compare_fraction(lhs.num, lhs.den, rhs.num, rhs.den) < 0;
+    else
+    {
+      using C = larger_int_t<T>;
+      return C(lhs.num) * C(rhs.den) < C(rhs.num) * C(lhs.den);
+    }
   }
 
   template <class U = T, enable_if_t<is_rational_ordered_v<U>, int> = 0>

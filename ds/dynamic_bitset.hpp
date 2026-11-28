@@ -1,5 +1,8 @@
 #pragma once
 
+#include "../utils/relaxed_range.hpp"
+#include "../utils/integer_arithmetic.hpp"
+
 #include "../template/template_all_but_modint.hpp"
 
 /**
@@ -111,7 +114,6 @@ private:
       {
         apply_word(lw);
         apply_word(rw);
-        // 完全なワードでは区間端のマスクを省く。
         int si = bl + (lw + 1) * word_bits - l;
         int sw = si / word_bits, sb = si % word_bits;
         if (sb == 0)
@@ -130,6 +132,18 @@ private:
     else
       repi(w, lw, rw + 1) apply_word(w);
     return *this;
+  }
+  template <int op, class L, class R, class G>
+  DynamicBitset &apply_slice_relaxed(L l, R r, const DynamicBitset &source, int bl, const G &f)
+  {
+    assert(0 <= bl && bl <= source.n);
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a == b) return *this;
+    u128 skip = 0;
+    if constexpr (is_signed_ext<L>)
+      if (l < 0) skip = u128(unsigned_abs(l));
+    if (skip >= u128(source.n - bl)) return *this;
+    return apply_slice<op>(a, b, source, bl + int(skip), f);
   }
 
 public:
@@ -367,6 +381,13 @@ public:
     trim();
     return *this;
   }
+  template <class L, class R>
+  DynamicBitset &set_range_relaxed(L l, R r, bool value = true)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) set_range(a, b, value);
+    return *this;
+  }
 
   // [l, r) のビットを 0 にする。
   DynamicBitset &reset_range(int l, int r)
@@ -383,6 +404,13 @@ public:
       fill(dat.begin() + lw + 1, dat.begin() + rw, 0);
       dat[rw] &= ~low_mask((r - 1) % word_bits + 1);
     }
+    return *this;
+  }
+  template <class L, class R>
+  DynamicBitset &reset_range_relaxed(L l, R r)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) reset_range(a, b);
     return *this;
   }
 
@@ -402,6 +430,13 @@ public:
       dat[rw] ^= low_mask((r - 1) % word_bits + 1);
     }
     trim();
+    return *this;
+  }
+  template <class L, class R>
+  DynamicBitset &flip_range_relaxed(L l, R r)
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    if (a < b) flip_range(a, b);
     return *this;
   }
 
@@ -426,6 +461,12 @@ public:
     repi(w, lw + 1, rw) res += __builtin_popcountll(dat[w]);
     return res + __builtin_popcountll(dat[rw] & low_mask((r - 1) % word_bits + 1));
   }
+  template <class L, class R>
+  int count_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return count(a, b);
+  }
 
   // 1 が存在するか返す。
   bool any() const
@@ -435,14 +476,32 @@ public:
   }
   // [l, r) に 1 が存在するか返す。
   bool any(int l, int r) const { return count(l, r) != 0; }
+  template <class L, class R>
+  bool any_relaxed(L l, R r) const
+  {
+    return count_relaxed(l, r) != 0;
+  }
+
   // 1 が存在しないか返す。
   bool none() const { return !any(); }
   // [l, r) に 1 が存在しないか返す。
   bool none(int l, int r) const { return !any(l, r); }
+  template <class L, class R>
+  bool none_relaxed(L l, R r) const
+  {
+    return !any_relaxed(l, r);
+  }
+
   // 全ビットが 1 か返す。
   bool all() const { return count() == n; }
   // [l, r) の全ビットが 1 か返す。
   bool all(int l, int r) const { return count(l, r) == r - l; }
+  template <class L, class R>
+  bool all_relaxed(L l, R r) const
+  {
+    auto [a, b] = relaxed_range(l, r, n);
+    return count(a, b) == b - a;
+  }
 
   // 最初の value の位置を返す。右番兵は n。
   int find_first(bool value = true) const { return find_next(-1, value); }
@@ -610,19 +669,43 @@ public:
   {
     return apply_slice<0>(l, r, b, bl, nullptr);
   }
+  template <class L, class R>
+  DynamicBitset &assign_slice_relaxed(L l, R r, const DynamicBitset &b, int bl)
+  {
+    return apply_slice_relaxed<0>(l, r, b, bl, nullptr);
+  }
+
   DynamicBitset &and_slice(int l, int r, const DynamicBitset &b, int bl)
   {
     return apply_slice<1>(l, r, b, bl, nullptr);
   }
+  template <class L, class R>
+  DynamicBitset &and_slice_relaxed(L l, R r, const DynamicBitset &b, int bl)
+  {
+    return apply_slice_relaxed<1>(l, r, b, bl, nullptr);
+  }
+
   DynamicBitset &or_slice(int l, int r, const DynamicBitset &b, int bl)
   {
     return apply_slice<2>(l, r, b, bl, nullptr);
   }
+  template <class L, class R>
+  DynamicBitset &or_slice_relaxed(L l, R r, const DynamicBitset &b, int bl)
+  {
+    return apply_slice_relaxed<2>(l, r, b, bl, nullptr);
+  }
+
   template <class F>
   DynamicBitset &or_slice(int l, int r, const DynamicBitset &b, int bl, const F &f)
   {
     return apply_slice<2>(l, r, b, bl, f);
   }
+  template <class L, class R, class F>
+  DynamicBitset &or_slice_relaxed(L l, R r, const DynamicBitset &b, int bl, const F &f)
+  {
+    return apply_slice_relaxed<2>(l, r, b, bl, f);
+  }
+
   [[gnu::always_inline]] DynamicBitset &xor_slice(int l, int r, const DynamicBitset &b, int bl)
   {
     if (l == bl && l % word_bits == 0 && r == n && n == b.n)
@@ -632,6 +715,11 @@ public:
       return *this;
     }
     return apply_slice<3>(l, r, b, bl, nullptr);
+  }
+  template <class L, class R>
+  DynamicBitset &xor_slice_relaxed(L l, R r, const DynamicBitset &b, int bl)
+  {
+    return apply_slice_relaxed<3>(l, r, b, bl, nullptr);
   }
 
   // 末尾に value を追加する。

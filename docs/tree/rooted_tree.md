@@ -10,6 +10,8 @@ HLD を含む根つき木クラス。親子関係、部分木、LCA、パスの�
 
 森林には [add_virtual_root](add_virtual_root.md) で仮想根を追加し、`RootedTree` として扱える。
 
+次数・隣接頂点番号の XOR の構築と葉の削除は [LeafPruning](../graph/leaf_pruning.md) と共通の内部処理を使う。
+
 [グラフ・木の可視化](../graph/visualize.md) の `dump_graph(tree)` で、親から子への辺をブラウザに表示できる。
 
 ## 使用例
@@ -52,9 +54,11 @@ auto [child, parent] = tree.first_ancestor(3, [&](int x) { return value[x] >= 2;
 assert(child == 3 && parent == 1);
 ```
 
-親配列は `parents()` で取り出せる。`LOCAL` では `dump(tree)` が頂点数・根・親配列を表示する。
+`parent(v)` は親を返し、根では `nullopt` を返す。親配列は `parents()` で取り出せる。`LOCAL` では `dump(tree)` が頂点数・根・親配列を表示する。
 
 ```cpp
+assert(!tree.parent(tree.root()));
+assert(tree.parent(1) == 0);
 assert(tree.parents() == vc<int>({-1, 0, 1, 1}));
 dump(tree);
 dump(tree.parents() | cp::index()); // 親配列を添字付きで表示する。
@@ -123,15 +127,14 @@ dump(tree.parents() | cp::index()); // 親配列を添字付きで表示する�
 #### parent
 
 ```cpp
-int parent(int v) const
+optional<int> parent(int v) const
 ```
 
-`v` の親の頂点番号を返す。
+`v` の親の頂点番号を返す。根では `nullopt` を返す。
 
 ##### 制約
 
 - $0 \leq v < n$
-- $v \neq \mathrm{root}()$
 
 ##### 計算量
 
@@ -144,6 +147,22 @@ vc<int> parents() const
 ```
 
 頂点番号順の親配列のコピーを返す。根の親は `-1`。親配列・辺列のどちらから構築した木でも、同じ形式で取得できる。
+
+##### 計算量
+
+- $O(n)$
+
+#### rerooted
+
+```cpp
+RootedTree rerooted(int root) const
+```
+
+頂点番号と辺を保ち、`root` を根とする新しい木を返す。元の木も引き続き使える。HLD の行きがけ順は新しい根に合わせて構築する。
+
+##### 制約
+
+- $0 \leq \mathrm{root} < n$
 
 ##### 計算量
 
@@ -233,11 +252,11 @@ vc<int> parents() const
 - (1)：$O(1)$
 - (2), (3)：$O(n)$
 
-#### path_to_root, path
+#### path_vertex_to_root, path_vertex
 
 ```cpp
-(1) vc<int> path_to_root(int v) const
-(2) vc<int> path(int u, int v) const
+(1) vc<int> path_vertex_to_root(int v) const
+(2) vc<int> path_vertex(int u, int v) const
 ```
 
 - (1)：`v` から根までのパス上の頂点列を返す。
@@ -349,7 +368,7 @@ vc<T> edge_to_vertex_values(
 vc<T> weighted_depths(vc<T> costs) const
 ```
 
-`costs[v]` を辺 `(parent(v), v)` の重みとして、根から各頂点までの重みの合計を返す。入力・出力ともに頂点番号順。根の入力値は計算上 `0` に置き換える。
+`costs[v]` を親から `v` への辺の重みとして、根から各頂点までの重みの合計を返す。入力・出力ともに頂点番号順。根の入力値は計算上 `0` に置き換える。
 
 ##### 制約
 

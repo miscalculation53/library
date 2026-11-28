@@ -13,7 +13,6 @@ namespace linear_transpose
 template <class T> class Recorder;
 template <class T> class Program;
 
-// 固定値、または coefficient * node。コピー・上書きは参照先を変えるだけ。
 template <class T>
 class Value
 {
@@ -25,9 +24,11 @@ class Value
   Value(Recorder<T> *owner, int node) : owner(owner), node(node), coefficient(1) {}
 
 public:
+  CPP_DUMP_DEFINE_DATA(node, coefficient);
+
   Value() = default;
   Value(const T &value) : coefficient(value) {}
-  template <class I, std::enable_if_t<std::is_integral_v<I>, int> = 0>
+  template <class I, std::enable_if_t<is_integral_ext<I>, int> = 0>
   Value(I value) : coefficient(T(value)) {}
 
   bool is_fixed() const { return owner == nullptr; }
@@ -79,9 +80,38 @@ class Program
 {
   friend class Recorder<T>;
   enum class Kind { Add, Convolution, Modulo, Ntt, Intt };
-  struct Edge { int node; T coefficient; };
-  struct Step { Kind kind; int output, first, second; T a, b; };
-  struct Block { vc<Edge> input; vc<T> parameter; int output_size; };
+  local(friend ostream &operator<<(ostream &os, Kind kind)
+  {
+    switch (kind)
+    {
+      case Kind::Add: return os << "Add";
+      case Kind::Convolution: return os << "Convolution";
+      case Kind::Modulo: return os << "Modulo";
+      case Kind::Ntt: return os << "Ntt";
+      case Kind::Intt: return os << "Intt";
+    }
+    return os << int(kind);
+  })
+  struct Edge
+  {
+    int node;
+    T coefficient;
+    CPP_DUMP_DEFINE_DATA(node, coefficient);
+  };
+  struct Step
+  {
+    Kind kind;
+    int output, first, second;
+    T a, b;
+    CPP_DUMP_DEFINE_DATA(kind, output, first, second, a, b);
+  };
+  struct Block
+  {
+    vc<Edge> input;
+    vc<T> parameter;
+    int output_size;
+    CPP_DUMP_DEFINE_DATA(input, parameter, output_size);
+  };
   int inputs = 0, nodes = 0;
   vc<Edge> outputs;
   vc<Step> steps;
@@ -96,6 +126,8 @@ class Program
   }
 
 public:
+  CPP_DUMP_DEFINE_DATA(inputs, nodes, outputs, steps, blocks);
+
   int input_size() const { return inputs; }
   int output_size() const { return outputs.size(); }
   int node_count() const { return nodes; }
@@ -117,7 +149,7 @@ public:
       }
       const auto &b = blocks[s.first];
       vc<T> w(gradient.begin() + s.output, gradient.begin() + s.output + b.output_size), t;
-      if constexpr (!std::is_integral_v<T>)
+      if constexpr (!is_integral_ext<T>)
       {
         if (s.kind == Kind::Convolution) t = convolution_transpose(w, b.parameter, b.input.size());
         if (s.kind == Kind::Modulo) t = polynomial_mod_transpose(w, b.parameter, b.input.size());
@@ -201,6 +233,8 @@ class Recorder
   }
 
 public:
+  CPP_DUMP_DEFINE_DATA(program);
+
   Recorder() = default;
   Recorder(const Recorder &) = delete;
   Recorder &operator=(const Recorder &) = delete;
@@ -274,7 +308,6 @@ vc<T> fixed_values(const vc<Value<T>> &a)
   return res;
 }
 
-// ADL で既存テンプレートからも呼び出す。
 template <class T>
 vc<Value<T>> convolution(const vc<Value<T>> &a, const vc<T> &b)
 {
@@ -333,4 +366,4 @@ vc<T> transpose(int n, const vc<T> &seed, const Forward &forward)
   return record<T>(n, forward).transpose(seed);
 }
 
-} // namespace linear_transpose
+}

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../utils/relaxed_range.hpp"
+
 #include "../template/template_all_but_modint.hpp"
 
 #include "flat_map.hpp"
@@ -32,6 +34,7 @@ private:
     int time;
     bool is_add;
     Obj obj;
+    CPP_DUMP_DEFINE_DATA(time, is_add, obj);
     Operation(int time, bool is_add, const Obj &obj) : time(time), is_add(is_add), obj(obj) {}
   };
   int tmax, last_time = 0;
@@ -57,7 +60,6 @@ private:
     {
       if (l == r)
         continue;
-      // 右端の余白には query がないので、最後まで残る区間を延ばせる。
       int li = int(l) + tmax_ceil;
       int ri = (r == tmax ? tmax_ceil : int(r)) + tmax_ceil;
       while (li < ri)
@@ -85,6 +87,8 @@ private:
   }
 
 public:
+  CPP_DUMP_DEFINE_DATA(tmax, operations, span_obj);
+
   explicit OfflineDynamicConnectivity(int tmax) : tmax(tmax) { assert(tmax >= 0); }
 
   // 既存の生存区間を受け取る。時刻が int なら vector ごと移動する。
@@ -125,8 +129,13 @@ public:
     if (l < r)
       span_obj.eb(l, r, obj);
   }
+  template <class L, class R>
+  void add_span_relaxed(L l, R r, const Obj &obj)
+  {
+    auto [a, b] = relaxed_range(l, r, tmax);
+    if (a < b) add_span(a, b, obj);
+  }
 
-  // 対象ごとに登録順を保って操作をまとめ、生存期間に変換する。
   vc<tuple<int, int, Obj>> spans() const
   {
     vc<tuple<int, int, Obj>> res;

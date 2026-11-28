@@ -117,12 +117,22 @@ assert(sums.get_by_d(12) == 6); // 12 の約数の個数
 #### コンストラクタ
 
 ```cpp
-ZetaMobiusDivisorMultipleLarge(ll m)
+template <FactorizationRange F>
+ZetaMobiusDivisorMultipleLarge(ll m, const F &fac)
 ```
+
+`fac` に $m$ の素因数分解形を渡す。
+`vector`、`array`、`span`、線形篩の範囲、`StoredFactorization` などを受け取る。
+入力を内部の `vector<PrimePower<ll>>` にコピーして所有するため、構築後に入力を破棄できる。
+
+##### 制約
+
+- $m \geq 1$
+- `fac` は $m$ の正しい素因数分解形
 
 ##### 計算量
 
-- $O(m^{1/4})$
+- $O(\omega(m)\sigma_0(m))$
 
 #### divisor_map
 

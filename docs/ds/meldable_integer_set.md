@@ -196,7 +196,7 @@ void merge(MeldableIntegerSet& other)
 
 ##### 計算量
 
-- $O(t+1)$。$t$ は両方にノードがある区間数
+- $O(t)$。$t$ は両方にノードがある区間数
 - ノード生成が合計 $A$ 個、併合が $R$ 回なら、全併合の合計は $O(A+R)$
 
 併合中のノード生成は0個。
@@ -316,7 +316,7 @@ const_iterator cend() const
 
 - `end` / `cend` / 参照 / 比較：$O(1)$
 - `begin` / `cbegin` / `++`：$O(H)$
-- 全要素の走査：$O((s+1)H)$
+- 全要素の走査：$O(sH)$
 
 全体を高速に列挙する用途では `enumerate` を使える。
 
@@ -344,3 +344,16 @@ void swap(MeldableIntegerSet& a, MeldableIntegerSet& b) noexcept
 ##### 計算量
 
 - $O(1)$
+
+#### 制約を緩めた区間操作
+
+```cpp
+count_relaxed(l, r)
+enumerate_relaxed(l, r, f)
+```
+
+通常版と同じ引数順で使う。区間の扱いは [共通仕様](../utils/relaxed_range.md) に従い、保持範囲との共通部分を処理する。逆転区間は空として扱う。通常版の区間検査は維持する。
+
+##### 計算量
+
+端点の正規化は $O(1)$。正規化後の処理は対応する通常版と同じ。複数区間をまとめて受け取る関数は各区間を正規化する。
