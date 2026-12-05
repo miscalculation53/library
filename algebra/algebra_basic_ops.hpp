@@ -25,7 +25,7 @@ struct MonoidMul
     if constexpr (has_e1_v<S>)
       return S::e1();
     else
-      return 1;
+      return S(1);
   }
 };
 

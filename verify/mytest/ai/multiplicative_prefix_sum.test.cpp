@@ -5,7 +5,7 @@
 #include "algebra/polynomial_ring.hpp"
 #include "algebra/bit.hpp"
 
-// 線形篩を使わず、試し割りで素因数分解して全係数を計算する。
+// 試し割りで素因数分解して全係数を計算する。
 template <class R, class GetPrimePower>
 vc<typename R::S> naive_values(int n, const GetPrimePower &get)
 {

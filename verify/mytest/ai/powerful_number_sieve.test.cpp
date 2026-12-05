@@ -49,8 +49,9 @@ void test_ring()
         assert(1 <= x && x <= n && x == n / (n / x));
         return prefix[x];
       };
+      const int lpf_limit = Eratosthenes::lpf_limit();
       assert(powerful_number_sieve<R>(n, getG, checked_h) == expected);
-      assert(LinearSieve::n >= iroot(n, 2));
+      assert(Eratosthenes::lpf_limit() == lpf_limit);
       for (int d = 2; d <= n; d++)
       {
         int p = 2;
@@ -101,26 +102,26 @@ void test_shared_sieve()
 {
   using R = RingAddSubMul<ll>;
   const int n = 1000;
-  LinearSieve::reserve(100);
+  Eratosthenes::reserve(100);
   auto h = [](auto &pp) { return ll(pp.e >= 2); };
   ll expected = 0;
   for (int d = 1; d <= n; d++) expected += trial_value<R>(d, h);
   auto checked_h = [&](auto &pp)
   {
     assert(pp.e >= 2 && pp.pe <= n);
-    LinearSieve::reserve(300);
+    Eratosthenes::primes(300);
     return h(pp);
   };
   auto getG = [](ll)
   {
-    LinearSieve::reserve(700);
+    Eratosthenes::primes(700);
     return 1LL;
   };
   // 必要な範囲より大きい共有表と、コールバック内での共有表の拡張。
   assert(powerful_number_sieve<R>(n, getG, checked_h) == expected);
-  const int sieve_size = LinearSieve::n;
+  const int lpf_limit = Eratosthenes::lpf_limit();
   assert(powerful_number_sieve<R>(n, getG, checked_h) == expected);
-  assert(LinearSieve::n == sieve_size);
+  assert(Eratosthenes::lpf_limit() == lpf_limit);
 }
 
 int main()

@@ -125,6 +125,44 @@ class SubmissionLayoutTest(unittest.TestCase):
         ))
         self.assertEqual(compact_library_layout(api, source, [True]), source)
 
+    def test_tight_library_spacing_preserves_token_boundaries_and_source_rows(self):
+        library = '    void f() { sink(a + + b, n / *p, 1e + n, "a  b"); }\n'
+        user = '    int  main() { return  0; }\n'
+        directive = '#define STR(x) #x\n'
+        value = compact_library_layout(api, directive + library + user, [True, True, False], spacing="flush")
+        self.assertEqual(value, directive + 'void f(){sink(a+ +b,n/ *p,1e +n,"a  b");}\n' + user)
+
+    def test_tight_spacing_keeps_stringified_arguments_across_lines(self):
+        source = ('#define SHOW(x) #x\n#define WRAP(x) SHOW(x)\n'
+                  '    const char *s = WRAP(\n        a  +  b);\n'
+                  '    assert(a  +  b);\n    int  n = 2;\n')
+        result = compact_library_layout(api, source, [True] * 6, spacing="flush")
+        self.assertEqual(result, source.replace('    int  n = 2;', 'int n=2;'))
+
+        portable = '%:define SPELL(x) %:x\n%:if MAYBE\n    int  n = 2;\n%:endif\n    SPELL(a + b);\n'
+        self.assertEqual(compact_library_layout(api, portable, [True] * 5, spacing="flush"), portable)
+
+    def test_large_layout_tries_the_priority_limit_before_the_secondary_limit(self):
+        token = 'a' * 32
+        line = '      n = (n + 2) * 3;\n'
+        user = 'int main() {  return 0; }\n'
+        original = (api.bundle_fast.marker(token, True, 'math') + '\n' + line
+                    + api.bundle_fast.marker(token, False, 'math') + '\n' + user)
+        writer = api.CheckpointWriter(None, api.Reporter())
+        writer.layout_started = 0
+        text = line * 7000 + user
+        compiler = Mock()
+        layout = CheckpointLayout(api, original, token, writer, compiler, api.DEFAULT_BYTE_LIMIT)
+        with patch.object(api.time, 'monotonic', return_value=9):
+            self.assertIsNone(layout.priority_candidate(text, api.PRIORITY_BYTE_LIMIT))
+        with patch.object(api.time, 'monotonic', return_value=11):
+            candidate = layout.priority_candidate(text, api.PRIORITY_BYTE_LIMIT)
+            self.assertTrue(writer.below_limit(candidate, api.PRIORITY_BYTE_LIMIT))
+            self.assertTrue(candidate.endswith(user))
+            compiler.same_submission_layout.return_value = False
+            self.assertEqual(layout(text, False), text)
+            compiler.same_submission_layout.assert_called_with(text, candidate)
+
     def test_literals_keep_their_whitespace(self):
         source = '    auto  s = "a  \\"  b";\n    auto  c = \' \';\n'
         self.assertEqual(compact_library_layout(api, source, [True] * 2),

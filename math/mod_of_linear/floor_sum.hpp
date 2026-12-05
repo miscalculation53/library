@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../../template/template_all_but_modint.hpp"
+#include "../../algebra/lattice_path_power_sum.hpp"
 #include "../../utils/integer_arithmetic.hpp"
-#include "../../utils/mul_add_divmod.hpp"
+#include "floor_monoid_product.hpp"
 
 /**
  * @brief floor sum・一次式の剰余の個数
@@ -12,62 +12,31 @@
 namespace internal
 {
 // 0 <= a,b < m
-template <bool small = false, class U>
-pair<U, U> floor_sum_divmod(U n, U m, U a, U b)
-{
-  if constexpr (small)
-  {
-    const ull y = ull(a) * n + b;
-    if (y < m) return {0, U(y)};
-    return {U(y / m), U(y % m)};
-  }
-  else return mul_add_divmod(a, n, b, m);
-}
-
-// n*(n-1)/2
-template <class C, class U>
-C floor_sum_triangle(U n)
-{
-  if (n == 0) return C(0);
-  return n % 2 == 0 ? C(n / 2) * C(n - 1) : C(n) * C((n - 1) / 2);
-}
-
-template <class C, bool small, class U>
-C floor_sum_unsigned_core(U n, U m, U a, U b)
-{
-  C ans = 0;
-  while (n > 0)
-  {
-    ans += C(a / m) * floor_sum_triangle<C>(n) + C(b / m) * C(n);
-    a %= m;
-    b %= m;
-    auto [q, r] = floor_sum_divmod<small>(n, m, a, b);
-    if (q == 0) break;
-    n = q;
-    b = r;
-    swap(a, m);
-  }
-  return ans;
-}
-
-// 0 <= a,b < m
 template <class C, class U>
 C floor_sum_unsigned(U n, U m, U a, U b)
 {
-  if (a == 0) return C(0);
-  if constexpr (sizeof(U) <= sizeof(uint))
-    return floor_sum_unsigned_core<C, true>(ull(n), ull(m), ull(a), ull(b));
-  else
+  if (n == 0 || a == 0) return C(0);
+  C ans = 0;
+  bool negative = false;
+  floor_path_reduce(n - 1, m, a, b, [&](auto count, auto q, auto, auto, auto quotient, auto gap)
   {
-    if ((n | m) <= numeric_limits<uint>::max())
-      return floor_sum_unsigned_core<C, true>(ull(n), ull(m), ull(a), ull(b));
-    if constexpr (sizeof(U) > sizeof(ull))
-      if ((n | m) <= numeric_limits<ull>::max())
-        return floor_sum_unsigned_core<C, false>(ull(n), ull(m), ull(a), ull(b));
-    return floor_sum_unsigned_core<C, false>(n, m, a, b);
-  }
+    const C term = C(q) * C(count + 1 - gap) - C(quotient) * lattice_path_triangle<C>(q);
+    if (negative) ans -= term;
+    else ans += term;
+    negative = !negative;
+  });
+  return ans;
 }
 
+template <class C, class U, class I>
+pair<C, U> floor_sum_normalize(I x, U mod)
+{
+  const U value = unsigned_abs(x), rem = value % mod;
+  const C q = C(value / mod);
+  if (is_negative(x))
+    return {C(0) - q - C(int(rem != 0)), rem == 0 ? U(0) : mod - rem};
+  return {q, rem};
+}
 }
 
 // sum_{i=l}^{r-1} floor((a*i+b)/m)
@@ -83,18 +52,9 @@ R floor_sum(L l, H r, M m, A a, B b)
   assert(nl != nr ? nl : (nl ? ul >= ur : ul <= ur));
   const U mod = U(m);
 
-  auto normalize = [&](auto x) -> pair<C, U>
-  {
-    const U v = unsigned_abs(x), rem = v % mod;
-    C q = C(v / mod);
-    if (is_negative(x))
-      return {C(0) - q - C(int(rem != 0)), rem == 0 ? U(0) : mod - rem};
-    return {q, rem};
-  };
-  const auto na = normalize(a), nb = normalize(b);
+  const auto na = internal::floor_sum_normalize<C>(a, mod), nb = internal::floor_sum_normalize<C>(b, mod);
   const C qa = na.first, qb = nb.first;
   const U ra = na.second, rb = nb.second;
-  // F(x+1)-F(x)=floor((a*x+b)/m), F(0)=0 を満たす離散原始関数。
   auto prefix = [&](U n, bool negative) -> C
   {
     if (n == 0) return C(0);
@@ -105,7 +65,7 @@ R floor_sum(L l, H r, M m, A a, B b)
       q = qa - qb + C(int(ra > rb));
       rem = ra > rb ? ra - rb - 1 : mod - 1 - (rb - ra);
     }
-    return qa * internal::floor_sum_triangle<C>(n) + q * C(n)
+    return qa * internal::lattice_path_triangle<C>(n) + q * C(n)
          + internal::floor_sum_unsigned<C>(n, mod, ra, rem);
   };
   const C ans = prefix(ur, nr) - prefix(ul, nl);

@@ -4,7 +4,7 @@
 
 void test_trie()
 {
-  Trie<3> paths, terminals;
+  Trie<3, 0> paths, terminals;
   assert(!paths.parent(0));
   assert(!paths.child(0, 0));
   static_assert(is_same_v<decltype(paths.child<unsigned>(0, 0)), optional<unsigned>>);
@@ -39,7 +39,7 @@ void test_trie()
 
 void test_aho(const vvc<int> &patterns)
 {
-  Trie<3> trie;
+  Trie<3, 0> trie;
   map<vc<int>, int> index;
   index[{}] = 0;
   for (const auto &s : patterns)
@@ -47,7 +47,7 @@ void test_aho(const vvc<int> &patterns)
     auto path = trie.ensure_path<int>(s);
     repi(i, path.size()) index[vc<int>(s.begin(), s.begin() + i)] = path[i];
   }
-  AhoCorasick<3> aho(patterns);
+  AhoCorasick<3, 0> aho(patterns);
   assert(aho.trie.num_of_vertices() == trie.num_of_vertices());
   for (const auto &[s, v] : index)
   {
@@ -74,7 +74,7 @@ void test_aho_long()
   const int length = 20000;
   vc<int> chain(length, 0), extended = chain;
   extended.eb(1);
-  AhoCorasick<3> aho(vvc<int>{chain, {}, {1}, chain, vc<int>(length / 2, 0), extended});
+  AhoCorasick<3, 0> aho(vvc<int>{chain, {}, {1}, chain, vc<int>(length / 2, 0), extended});
   assert(aho.trie.num_of_vertices() == length + 3);
   repi(v, 1, length + 1)
   {
@@ -98,7 +98,7 @@ void test_aho_character_type()
   const vvc<int> integers{{}, {0}, {1, 0, 1}, {1}, {0, 1}, {0, 1}};
   vvc<C> patterns;
   fec(s : integers) patterns.eb(s.begin(), s.end());
-  AhoCorasick<3> expected(integers), actual(patterns);
+  AhoCorasick<3, 0> expected(integers), actual(patterns);
   assert(actual.trie.num_of_vertices() == expected.trie.num_of_vertices());
   repi(v, actual.trie.num_of_vertices<int>())
   {
@@ -110,7 +110,7 @@ void test_aho_character_type()
       assert(actual.next(v, c) == expected.next(v, c));
     }
   }
-  Trie<3> trie;
+  Trie<3, 0> trie;
   fec(s : patterns)
   {
     auto path = trie.template ensure_path<int>(s);

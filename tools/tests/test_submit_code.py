@@ -53,6 +53,14 @@ int main() { return f() != 0xABCD; }
                          ["int", "f", "auto", "x", "return", "x", "const", "char", "raw",
                           "char", "quote", "int", "main", "return", "f"])
 
+    def test_function_body_skips_constraints_initializers_and_quoted_braces(self) -> None:
+        body = '''{ auto s = u8R"tag("}{ ; )tag"; /* } */ return 1'023; }'''
+        for prefix in ('int f() // {\n', 'C() : bases{1}... /* } */ ',
+                       'template<class T> int f(T t) requires requires { t.f(); } '):
+            with self.subTest(prefix=prefix):
+                self.assertEqual(submit_code.function_body_span(prefix + body + ' int next();'),
+                                 (len(prefix), len(prefix) + len(body) - 1))
+
     def test_strip_comments_preserves_literals(self) -> None:
         source = r'''int a/**/b;
 const char *s = "// not a comment";

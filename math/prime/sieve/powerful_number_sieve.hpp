@@ -12,6 +12,7 @@
 // - h_primepower: h(p^e) の値を得る関数
 //
 // 出力: f = g * h の F(N) 一点
+// 以下は素数列を準備した後の計算量。初めて構築する場合は O(√N log log N) 時間を加える。
 // すべてが O(1) 時間のとき、O(√N) 時間
 // getG(x) が O(x^a) 時間のとき、a<1/2 なら O(√N) 時間、a=1/2 なら O(√N log N) 時間、a>1/2 なら O(N^a) 時間
 // R は可換環
@@ -21,8 +22,7 @@ typename R::S powerful_number_sieve(ll n, const GetG &getG, const GetPrimePower 
   using S = typename R::S;
   assert(n >= 0);
   if (n == 0) return R::e0();
-  const int root = int(iroot(n, 2));
-  const auto primes = LinearSieve::primes(root);
+  const auto primes = Eratosthenes::primes(iroot(n, 2));
   const size_t count = primes.size<size_t>();
   vc<int> offset(count);
   vc<S> values;

@@ -9,7 +9,7 @@ int main()
   LL(N);
   const int K = int(iroot(N, 2));
   vvc<pair<ll, ll>> factors;
-  for (int p : LinearSieve::primes(K + 1))
+  for (int p : Eratosthenes::primes(K + 1))
   {
     factors.push_back({{p - 1, 1}, {p, -1}});
   }

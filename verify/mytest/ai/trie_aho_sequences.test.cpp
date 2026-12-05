@@ -125,7 +125,7 @@ void check_string_inputs()
   assert(empty.next(0, 'z') == 0 && !empty.failure(0));
   const auto empty_tree = empty.failure_tree();
   assert(empty_tree.size() == 1 && empty_tree.root() == 0 && !empty_tree.parent(0));
-  const AhoCorasick<2> lists({{}, {0}, {1, 0}});
+  const AhoCorasick<2, 0> lists({{}, {0}, {1, 0}});
   assert(lists.next(0, 1) != 0);
 
   SparseTrie<char> sparse;
@@ -147,14 +147,14 @@ void check_string_inputs()
 
   string bytes;
   for (int c = 0; c < 256; ++c) bytes.push_back(char(c));
-  Trie<256> byte_trie;
+  Trie<256, 0> byte_trie;
   SparseTrie<char> sparse_bytes;
   assert(byte_trie.ensure_node(bytes) == 256 && sparse_bytes.ensure_node(bytes) == 256);
   assert(byte_trie.to_string(256) == bytes && sparse_bytes.to_string(256) == bytes);
   assert(sparse_bytes.child(255, 255) == 256);
   assert(!sparse_bytes.child(255, -1));
   assert(sparse_bytes.to_vector<int>(256).back() == 255);
-  Trie<256> embedded;
+  Trie<256, 0> embedded;
   int zero = embedded.ensure_node("a\0b");
   assert(embedded.to_string(zero) == string("a\0b", 3));
   assert(embedded.ensure_node(array<char, 2>{'a', '\0'}) == *embedded.child(1, 0));
@@ -209,7 +209,7 @@ void check_integer_inputs()
   narrow.ensure_node({-1});
   assert(narrow.child(0, -1) && !narrow.child(0, u128(255)));
   const vc<bool> bits{true, false, true};
-  Trie<2> binary;
+  Trie<2, 0> binary;
   assert(binary.ensure_node(bits) == 3 && binary.to_vector<bool>(3) == bits);
   SparseTrie<bool> sparse_binary;
   assert(sparse_binary.ensure_node(bits) == 3 && sparse_binary.to_vector(3) == bits);
@@ -339,7 +339,7 @@ int main()
       s.resize(rng() % 8);
       for (auto &c : s) c = rng() % 3;
     }
-    check_definitions<Trie<3>, AhoCorasick<3>>(patterns, vc<int>{0, 1, 2});
+    check_definitions<Trie<3, 0>, AhoCorasick<3, 0>>(patterns, vc<int>{0, 1, 2});
     check_definitions<SparseTrie<int>, SparseAhoCorasick<int>>(patterns, vc<int>{-1, 0, 1, 2, 3});
     vvc<i128> wide;
     for (const auto &s : patterns)
@@ -354,9 +354,9 @@ int main()
   check_definitions<SparseTrie<ll>, SparseAhoCorasick<ll>>(vvc<ll>{{}, {}, {0}, {0}}, vc<ll>{0, 1});
   check_compressed_tree();
 #ifdef LOCAL
-  Trie<3> trie;
+  Trie<3, 0> trie;
   trie.ensure_node({0, 1});
-  AhoCorasick<3> aho(trie);
+  AhoCorasick<3, 0> aho(trie);
   SparseTrie<i128> sparse;
   sparse.ensure_node({i128(1) << 100, i128(-3)});
   SparseAhoCorasick<i128> sparse_aho(sparse);

@@ -74,7 +74,7 @@ vector<pair<Key,S>> content() const;
 
 要素数、空判定、全要素の削除、キー順の全要素の取得。
 
-`LOCAL` 時の `dump(t)` は、各要素を `Entry{ key= ..., value= ... }` と表示する。`LazyOrderedMapTree` も同じ形式で、作用を反映した現在値を表示する。
+`LOCAL` 時の `dump(t)` は、標準の map と同じ `{ key: value, ... }` 形式で、比較器のキー順に表示する。`LazyOrderedMapTree` も同じ形式で、作用を反映した現在値を表示する。キーの配色・表示件数・改行・表示コマンドも標準の map と共通。
 
 ##### 計算量
 

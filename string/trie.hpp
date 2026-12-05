@@ -9,7 +9,7 @@
 
 // 文字・数列の要素は FIRST から始まる CHAR_NUM 種類の連続した整数値とする。
 // M は文字列ごとの値を集約する可換モノイド。
-template <int CHAR_NUM, auto FIRST = 0, class M = MonoidAdd<ll>>
+template <int CHAR_NUM, auto FIRST, class M = MonoidAdd<ll>>
 struct Trie : internal_trie::Dictionary<Trie<CHAR_NUM, FIRST, M>, M, decltype(FIRST), false>
 {
   static_assert(CHAR_NUM > 0 && is_integral_ext<decltype(FIRST)>);

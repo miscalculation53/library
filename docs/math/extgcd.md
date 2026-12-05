@@ -4,6 +4,8 @@
 
 拡張ユークリッド互除法により、最大公約数とベズー係数を求める。
 
+逆元だけを求める場合は [inv_mod](inv_mod.md)、一次不定方程式の整数解全体を求める場合は [linear_equations_integer](linear_equations_integer.md) を使える。
+
 ### 関連事実
 
 - $(a, b) \neq (0, 0)$ とする。$(x, y)$ についての一次不定方程式 $ax + by = c$ が整数解を持つ必要十分条件は、$c$ が $\gcd(a, b)$ で割り切れることである。

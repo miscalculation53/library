@@ -114,13 +114,13 @@ void check_multiplicative()
     assert(f.pow(mint(3)).to_vector() == (f * f * f).to_vector());
     assert(f.substitute_power(3).is_multiplicative());
     for (int i = 2; i <= n; i++)
-      if (LinearSieve::lpf_[i].pe != i) assert(f.log().f(i) == mint(0));
+      if (Eratosthenes::lpf(i)->pe != i) assert(f.log().f(i) == mint(0));
   }
   const D zeta(n, zeta_primepower);
   const auto l = zeta.log();
   for (int i = 2; i <= n; i++)
   {
-    const auto q = LinearSieve::lpf_[i];
+    const auto q = *Eratosthenes::lpf(i);
     assert(l.f(i) == (q.pe == i ? mint(q.e).inv() : mint(0)));
   }
   assert(zeta.pow(1'000'000'000'000'000'000LL).to_vector() ==
@@ -226,8 +226,8 @@ void check_small_characteristic()
 
 int main()
 {
-  for (int n = 1; n <= 2000; n++) assert(LinearSieve::Omega(n) == direct_omega(n));
-  for (int n : {1, 4001, 7, 8000, 2}) assert(LinearSieve::Omega(n) == direct_omega(n));
+  for (int n = 1; n <= 2000; n++) assert(Eratosthenes::Omega(n) == direct_omega(n));
+  for (int n : {1, 4001, 7, 8000, 2}) assert(Eratosthenes::Omega(n) == direct_omega(n));
   check_inverse_table<modint998244353>();
   check_inverse_table<modint61>();
   for (int mod : {101, 1009, 101})

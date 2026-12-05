@@ -111,7 +111,7 @@ ll order_mod(ll x, ll m, const F &fac)
 
 $(\mathbb{Z}/m\mathbb{Z})^\times$ の元 $x$ の位数を求める。
 `fac` には $\phi(m)$ または $\lambda(m)$ の素因数分解形を渡す。$m$ が素数の場合は $m-1$ の素因数分解形を使える。
-素因数分解形は `vector`、線形篩の範囲、`StoredFactorization` などの範囲として受け取る。
+素因数分解形は `vector`、エラトステネスの篩の範囲、`StoredFactorization` などの範囲として受け取る。
 
 ##### 制約
 

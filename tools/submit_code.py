@@ -49,6 +49,8 @@ RAW_STRING_OPEN = re.compile(r'(?:u8|u|U|L)?R"([^ ()\\\t\r\n]{0,16})\(')
 # Consume the complete preprocessing number before looking for character
 # literals. This includes hexadecimal digits, digit separators, and exponents.
 CPP_NUMBER = re.compile(r"(?:[0-9]|\.[0-9])(?:[\w.]|'\w|(?<=[eEpP])[+-])*")
+STRUCTURAL_TOKEN = re.compile(r"""R(?=")|//|/\*|[0-9]|\.(?=[0-9])|["'()\[\]{};]""")
+FUNCTION_BODY_TOKEN = re.compile(RAW_STRING_OPEN.pattern + r'|' + CPP_NUMBER.pattern + r'|//|/\*|[()\[\]{};"\']')
 CODE_IDENTIFIER_TOKEN = re.compile(r'R"|[_A-Za-z]\w*|' + CPP_NUMBER.pattern + r'|//|/\*|["\']')
 CODE_QUOTE_TOKEN = re.compile(r'\\.|["\']', re.DOTALL)
 COMMENT_TOKEN = re.compile(RAW_STRING_OPEN.pattern + r'|//|/\*|' + CPP_NUMBER.pattern + r'|\b[_A-Za-z]\w*\b|["\']')
@@ -1218,11 +1220,12 @@ class CompilerWorkspace:
         self.syntax_cache[digest] = value
         return value
 
-    def object_signature(self, text: str, *, pch: bool | None = None) -> str | None:
+    def object_signature(self, text: str, *, pch: bool | None = None, record_details: bool = True,
+                         dump_functions: bool = False) -> str | None:
         if not self.preserves_source_conditionals(text):
             return None
         digest = hashlib.sha256(text.encode()).hexdigest()
-        if pch is None and digest in self.object_cache:
+        if record_details and not dump_functions and pch is None and digest in self.object_cache:
             signature, self.object_dependencies, self.object_undefined = self.object_cache[digest]
             self.object_diagnostic = ""
             return signature
@@ -1232,12 +1235,14 @@ class CompilerWorkspace:
         else:
             self.write(text)
         if pch is True and not use_pch:
-            return self.object_signature(text, pch=False)
+            return self.object_signature(text, pch=False, record_details=record_details, dump_functions=dump_functions)
         output = self.directory / "semantic.o"
         depfile = self.directory / "semantic.d"
         command = [argument for argument in self._candidate_command(use_pch) if argument != "-w"]
         result = self._run([*command, "-O2" if self.keep_unused_functions else self.optimization,
-                            "-g0", "-frandom-seed=0", "-MD", "-MF", str(depfile),
+                            "-g0", "-frandom-seed=0", *(["-MD", "-MF", str(depfile)] if record_details else []),
+                            *(["-fdump-tree-original", "-dumpdir", str(self.directory) + os.sep,
+                               "-dumpbase", "features."] if dump_functions else []),
                             *(["-fpch-deps"] if use_pch else []),
                             *(["-H", "-Werror=invalid-pch"] if pch is True else []),
                             "-c", str(self.source), "-o", str(output)])
@@ -1248,13 +1253,15 @@ class CompilerWorkspace:
             self.object_diagnostic = "\n".join(line for line in lines if not re.match(r"^[.!x]+ ", line))
             if not any(line.lstrip(".") == f"! {self.pch_output}" for line in lines):
                 self.pch_available = False
-                return self.object_signature(text, pch=False)
+                return self.object_signature(text, pch=False, record_details=record_details, dump_functions=dump_functions)
         if result.returncode or "used but never defined" in result.stderr:
             if pch is None and use_pch:
                 self.pch_available = False
-                return self.object_signature(text)
+                return self.object_signature(text, record_details=record_details, dump_functions=dump_functions)
             return None
         signature = hashlib.sha256(output.read_bytes()).hexdigest()
+        if not record_details:
+            return signature
         self.object_undefined = self._undefined_symbols(output)
         if pch is True:
             return signature
@@ -1296,6 +1303,13 @@ class CompilerWorkspace:
                 dependencies[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
         return dependencies
 
+    def read_function_headers(self) -> str:
+        dump = next(self.directory.glob("features.*.original"), None)
+        if dump is None:
+            return ""
+        with dump.open(encoding="utf-8", errors="replace") as stream:
+            return "".join(line for line in stream if line.startswith(";; Function "))
+
     def instantiated_function_headers(self, text: str) -> str:
         digest = hashlib.sha256(text.encode()).hexdigest()
         if digest in self.instantiated_header_cache:
@@ -1306,11 +1320,9 @@ class CompilerWorkspace:
         result = self._run([*self._base_command(), "-O0", "-fdump-tree-original",
                             "-dumpdir", str(self.directory) + os.sep, "-dumpbase", "features.",
                             "-c", str(self.source), "-o", str(self.directory / "features.o")])
-        dump = next(self.directory.glob("features.*.original"), None)
-        if result.returncode or dump is None:
+        if result.returncode:
             return ""
-        headers = "\n".join(line for line in dump.read_text(errors="replace").splitlines()
-                            if line.startswith(";; Function "))
+        headers = self.read_function_headers()
         self.instantiated_header_cache[digest] = headers
         return headers
 
@@ -1461,17 +1473,7 @@ class CompilerWorkspace:
             self.link_pch_cache[digest] = use_pch
             return value
 
-        link_result = self._run(
-            [
-                self.cxx,
-                "-w",
-                str(self.object),
-                "-o",
-                str(self.executable),
-                *self.extra_args,
-                "-lquadmath",
-            ]
-        )
+        link_result = self.link_object(self.object)
         value = link_result.returncode == 0, link_result.stderr
         if value[0]:
             self.executable_digest = digest
@@ -1479,6 +1481,10 @@ class CompilerWorkspace:
         self.link_cache[digest] = value
         self.link_pch_cache[digest] = use_pch
         return value
+
+    def link_object(self, path: Path) -> subprocess.CompletedProcess[str]:
+        return self._run([self.cxx, "-w", str(path), "-o", str(self.executable),
+                          *self.extra_args, "-lquadmath"])
 
     def _initialization_signature(self) -> str:
         dump = next(self.directory.glob("validation.*.original"), None)
@@ -1494,11 +1500,12 @@ class CompilerWorkspace:
                 signature = hashlib.sha256(self.object.read_bytes()).hexdigest()
                 self.object_cache[self.executable_digest] = signature, dependencies, self._undefined_symbols(self.object)
                 gimple = next(self.directory.glob("validation.*.gimple"), None)
-                if gimple is not None:
-                    self.emitted_line_cache[self.executable_digest] = {
-                        int(match.group(1)) - 1 for match in re.finditer(
-                            rf"\[{re.escape(str(self.source))}:(\d+):\d+\]", gimple.read_text(errors="replace"))
-                    }
+                if gimple is not None and self.force_float128_macro is None:
+                    rows = warning_line_indices(self.source.read_text())
+                    emitted = {int(match.group(1)) for match in re.finditer(
+                        rf"\[{re.escape(str(self.source))}:(\d+):\d+\]", gimple.read_text(errors="replace"))}
+                    if rows and emitted <= rows.keys():
+                        self.emitted_line_cache[self.executable_digest] = {rows[line] for line in emitted}
         return "".join(function for function in functions if re.search(
             r"__static_initialization_and_destruction_\d+|static (?:initializers|destructors) for|__tls_init|__tcf_",
             function.split("\n", 1)[0],
@@ -1742,6 +1749,8 @@ class CompilerWorkspace:
             signatures=all_signatures,
             source_name=self.source.name,
         )
+        rows = warning_line_indices(text) if self.force_float128_macro is None else {}
+        locations = [(rows[line] + 1, signature) for line, signature in locations if line in rows]
         live_lines = {line for line, signature in locations if signature not in signatures}
         functions = [(line, signature) for line, signature in locations
                      if signature in signatures and line not in live_lines]
@@ -1832,10 +1841,9 @@ class CompilerWorkspace:
             dump.unlink()
         except FileNotFoundError:
             pass
-        result = sorted(
-            (line, identifiers.get(name, ""))
-            for line, name in pseudo_records - instantiated_records
-        )
+        rows = warning_line_indices(text) if self.force_float128_macro is None else {}
+        result = sorted((rows[line] + 1, identifiers.get(name, ""))
+                        for line, name in pseudo_records - instantiated_records if line in rows)
         self.reporter.detail(
             f"template analysis: {len(result)} uninstantiated "
             f"function line(s), {time.monotonic() - started:.2f}s"
@@ -1923,18 +1931,21 @@ class CompilerWorkspace:
     def dangerous_macro_names(self, text: str) -> set[str]:
         macros = self.all_macro_definitions(text)
         dangerous = {"__attribute__", "__declspec", "asm", "__asm__", "__COUNTER__"}
+        users: dict[str, set[str]] = {}
         for name, bodies in macros.items():
+            for dependency in set(code_identifiers("\n".join(bodies))):
+                users.setdefault(dependency, set()).add(name)
             for body in bodies:
                 tokens = [token for row in structural_tokens(body.splitlines(keepends=True)) for token in row]
                 if tokens.count("[") != tokens.count("]") or any(
                         a == b == "[" for a, b in zip(tokens, tokens[1:])):
                     dangerous.add(name)
-        while True:
-            added = {name for name, bodies in macros.items()
-                     if set(code_identifiers("\n".join(bodies))).intersection(dangerous)} - dangerous
-            if not added:
-                return dangerous
+        pending = list(dangerous)
+        while pending:
+            added = users.get(pending.pop(), set()) - dangerous
             dangerous.update(added)
+            pending.extend(added)
+        return dangerous
 
     def uses_counter_macro(self, text: str) -> bool:
         macros = self.all_macro_definitions(text)
@@ -2630,20 +2641,27 @@ def structural_tokens(lines: Sequence[str]) -> list[list[str]]:
                 in_block_comment = False
                 continue
 
-            ch = line[index]
-            next_ch = line[index + 1] if index + 1 < len(line) else ""
             if quote is not None:
                 if escaped:
                     escaped = False
-                elif ch == "\\":
-                    escaped = True
-                elif ch == quote:
-                    quote = None
-                index += 1
+                    index += 1
+                while quoted := CODE_QUOTE_TOKEN.search(line, index):
+                    index = quoted.end()
+                    if quoted.group() == quote:
+                        quote = None
+                        break
+                else:
+                    escaped = index < len(line) and line.endswith("\\")
+                    index = len(line)
                 continue
-            if ch == "/" and next_ch == "/":
+            match = STRUCTURAL_TOKEN.search(line, index)
+            if match is None:
                 break
-            if ch == "/" and next_ch == "*":
+            ch = match.group()
+            index = match.start()
+            if ch == "//":
+                break
+            if ch == "/*":
                 in_block_comment = True
                 index += 2
                 continue
@@ -2656,7 +2674,7 @@ def structural_tokens(lines: Sequence[str]) -> list[list[str]]:
                 quote = ch
                 index += 1
                 continue
-            if ch == "R" and next_ch == '"':
+            if ch == "R":
                 open_paren = line.find("(", index + 2, index + 19)
                 if open_paren >= 0:
                     delimiter = line[index + 2 : open_paren]
@@ -3283,24 +3301,22 @@ def function_body_span(source: str) -> tuple[int, int] | None:
                 break
         return position
 
-    while index < len(source):
-        index = skip_trivia(index)
-        if index >= len(source):
-            break
-        raw = RAW_STRING_OPEN.match(source, index)
-        if raw:
-            closer = ')' + raw.group(1) + '"'
-            end = source.find(closer, raw.end())
+    while token := FUNCTION_BODY_TOKEN.search(source, index):
+        index = token.start()
+        if token.group(1) is not None:
+            closer = ')' + token.group(1) + '"'
+            end = source.find(closer, token.end())
             if end < 0:
                 return None
             index = end + len(closer)
             continue
         ch = source[index]
+        if ch == "/":
+            index = skip_trivia(index)
+            continue
         if ch.isdigit() or ch == ".":
-            number = CPP_NUMBER.match(source, index)
-            if number:
-                index = number.end()
-                continue
+            index = token.end()
+            continue
         if ch in {'"', "'"}:
             quote = ch
             index += 1
@@ -3989,6 +4005,9 @@ def unreferenced_declaration_candidates(text: str, keep_names: Iterable[str] = (
         return []
     tokens = structural_tokens(lines)
     type_pattern = re.compile(r"^\s*(?:struct|class)\s+([_A-Za-z]\w*)\b")
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
     alias_pattern = re.compile(r"^\s*using\s+([_A-Za-z]\w*)\s*=")
     lambda_pattern = re.compile(
         r"^\s*(?:inline\s+)?constexpr\s+auto\s+([_A-Za-z]\w*)\s*=\s*\[\s*\]"
@@ -4082,7 +4101,7 @@ def unreferenced_declaration_candidates(text: str, keep_names: Iterable[str] = (
         start = template_prefix_start(lines, index, tokens)
         if any(candidate.start <= start <= candidate.end for candidate in candidates):
             continue
-        tail = "".join(lines[index:])
+        tail = uncommented[offsets[index]:]
         body = function_body_span(tail)
         if body:
             end = index + tail.count("\n", 0, body[1])
@@ -4121,7 +4140,7 @@ def unreferenced_declaration_candidates(text: str, keep_names: Iterable[str] = (
         start = template_prefix_start(lines, index, tokens)
         if any(candidate.start <= start <= candidate.end for candidate in candidates):
             continue
-        tail = "".join(lines[index:])
+        tail = uncommented[offsets[index]:]
         body = function_body_span(tail)
         match = re.search(r"\boperator\s*(?:\[\]|\(\)|<=>|<<|>>|[-+*/%&|^~!=<>]+)\s*\(", tail[:body[0]] if body else "")
         if body is None or match is None:
@@ -4578,9 +4597,6 @@ def cleanup_text(
 
         writer.display_layout = submission_layout.CheckpointLayout(
             sys.modules[__name__], text, feature_token, writer, compiler, target_bytes)
-    if not safe_only and getattr(compiler, "uses_counter_macro", lambda text: False)(text):
-        safe_only = True
-        reporter.detail("keeping declarations and bodies that affect __COUNTER__")
     if not safe_only and keep_functions == DEFAULT_KEEP_FUNCTIONS and not writer.below_limit(text, target_bytes):
         fast = bundle_fast.try_cleanup(sys.modules[__name__], text, compiler=compiler, writer=writer,
                                       reporter=reporter, target_bytes=target_bytes, keep_comments=keep_comments,
@@ -4594,6 +4610,9 @@ def cleanup_text(
             text = bundle_fast.prune_function_declarations(
                 sys.modules[__name__], text, compiler=compiler, writer=writer,
                 reporter=reporter, keep_functions=keep_functions, include_structures=False)
+    if not safe_only and getattr(compiler, "uses_counter_macro", lambda text: False)(reference_text):
+        safe_only = True
+        reporter.detail("keeping declarations and bodies that affect __COUNTER__")
     keep_comments = set(keep_comments)
     if priority_limit is not None and priority_limit not in writer.reached_limits:
         checkpoint = try_size_checkpoint(text, compiler=compiler, writer=writer, reporter=reporter,
@@ -4666,6 +4685,7 @@ def cleanup_text(
 
     verified_layout = text
     safe_changed = safe_candidate != text
+    reference_headers = compiler.linked_submission_headers(reference_text)
     compiler.preserve_initialization(reference_text)
     compiler.retain_portable_target(reference_text)
     text = safe_candidate
@@ -4770,6 +4790,14 @@ def cleanup_text(
         compiler=compiler,
         keep_functions=keep_functions,
     )
+    if reference_headers and template_candidates:
+        lines = text.splitlines(keepends=True)
+        scopes = bundle_fast.function_scopes(sys.modules[__name__], text, template_candidates)
+        template_candidates = [item for item in template_candidates
+                               if not item.name or item.name.startswith("operator") or not all(scopes[item])
+                               or not bundle_fast.has_function_instance(
+                                   sys.modules[__name__], "".join(lines[item.start:item.end + 1]),
+                                   item, scopes[item], reference_headers)]
     reporter.done(
         "templates",
         f"found {len(template_candidates)} candidate(s)",

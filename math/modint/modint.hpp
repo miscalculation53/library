@@ -13,6 +13,7 @@
 #include "modint_internal_static.hpp"
 #include "modint_internal_barrett32.hpp"
 #include "modint_internal_montgomery64.hpp"
+#include "modint_internal_decimal.hpp"
 #include "../extgcd.hpp"
 
 namespace internal
@@ -71,6 +72,19 @@ namespace internal
         rem = V(v % m);
       _v = Policy::init(rem);
     };
+
+    // 符号を先頭に一つ付けられる、空でない十進整数文字列から構築する。
+    template <class S, enable_if_t<is_modint_decimal_input<S>, int> = 0>
+    explicit modint_impl(const S &s) : modint_impl()
+    {
+      const mint ten = 10;
+      const bool negative = parse_modint_decimal(string_view(s), true, [&](int digit)
+      {
+        *this *= ten;
+        *this += digit;
+      });
+      if (negative) *this = -*this;
+    }
 
     M val() const { return Policy::val(_v); }
 

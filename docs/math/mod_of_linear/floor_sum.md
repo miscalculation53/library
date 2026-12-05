@@ -12,6 +12,8 @@
 
 `R` には `modint` や `BigInteger<>` も指定できる。この場合は `R` 上で集約する。整数の除算を先に済ませるため、`R` 上での除算は不要。
 
+添字や床関数の値のべきで重みを付ける場合は [floor_sum_polynomial](floor_sum_polynomial.md)、任意のモノイド上で経路に沿う積を取る場合は [floor_monoid_product](floor_monoid_product.md) を使える。これらと床関数の和は、ユークリッド互除法による経路の縮小を共有する。
+
 商・剰余を求める部分は、正規化後の値の大きさで計算幅を選ぶ。各累積和の入口で、添字の絶対値と法がともに $2^{32}-1$ 以下なら、積と除算を `ull` で行う。入力を `ll` や `u128` に格納していても、この経路を使える。係数は先に正規化するため、$a,b$ が大きい場合も対象となる。
 
 それより大きく、添字の絶対値と法が 64 bit に収まる場合は、積を `u128` に拡張する。128 bit 入力の積が収まらない場合は、商・剰余を保ちながら各 bit を処理する。答えの集計は、どの経路でも `R` に対応する型で行う。
@@ -82,14 +84,15 @@ $0\le i<n$ のうち、$l\le(ai+b)\bmod m<r$ を満たす項数を返す。負�
 
 #### internal の役割
 
-数学的な本体は `floor_sum_unsigned_core` の約 20 行。符号や型変換などの汎用処理は `utils` に分け、ここには floor sum の計算と計算幅の選択を置く。以下の `C` は集計する型、`U` は添字・法・剰余を持つ unsigned の型。
+数学的な本体は `floor_monoid_product.hpp` の `floor_path_reduce_core`。符号や型変換などの汎用処理は `utils` に分け、floor sum からは高さの総和を計算する評価器を渡す。以下の `C` は集計する型、`U` は添字・法・剰余を持つ unsigned の型。
 
 | 名前 | 役割 |
 | --- | --- |
-| `floor_sum_divmod` | 正規化後の $an+b$ の商・剰余を求める。入口で小さい値と判定済みなら 64 bit の積を使い、それ以外は `utils` の `mul_add_divmod` を呼ぶ |
-| `floor_sum_triangle` | $n(n-1)/2$ を `C` で返す。偶数の因子を先に 2 で割るため、整数の剰余演算でも正しく、`modint` の 2 の逆元も不要 |
-| `floor_sum_unsigned_core` | 非負入力に対する本体。$a/m,b/m$ の寄与を答えに加え、添字数と法をユークリッド互除法型に縮小する |
-| `floor_sum_unsigned` | 入口で値の大きさを調べ、本体の計算幅を選ぶ。反復中の幅判定を省くため、本体と分けている |
+| `floor_path_divmod` | 正規化後の $an+b$ の商・剰余を求める。入口で小さい値と判定済みなら 64 bit の積を使い、それ以外は `utils` の `mul_add_divmod` を呼ぶ |
+| `lattice_path_triangle` | $n(n-1)/2$ を `C` で返す。偶数の因子を先に 2 で割るため、整数の剰余演算でも正しく、`modint` の 2 の逆元も不要 |
+| `floor_path_reduce_core` | 非負入力に対する経路の縮小処理。両端を取り出し、水平・垂直方向を交換して法をユークリッド互除法型に縮小する |
+| `floor_path_reduce` | 入口で値の大きさを調べ、本体の計算幅を選ぶ。反復中の幅判定を省くため、本体と分けている |
+| `floor_sum_unsigned` | [経路の縮小式](floor_monoid_product.md)に高さの総和の評価器を渡し、各段階の寄与を符号を交互に変えて集約する |
 
 汎用処理は次の関数を使う。
 
@@ -100,6 +103,6 @@ $0\le i<n$ のうち、$l\le(ai+b)\bmod m<r$ を満たす項数を返す。負�
 | [`wrapping_cast`](../../utils/integer_arithmetic.md) | 下位 bit が等しい値に整数型を変換する |
 | [`mul_add_divmod`](../../utils/mul_add_divmod.md) | 積と定数の和の商・剰余。128 bit の積があふれる場合にも対応する |
 
-公開関数内の `normalize` は $a=q_am+r_a$、$b=q_bm+r_b$ に分解する。`prefix` は $F(0)=0$、$F(x+1)-F(x)=\lfloor(ax+b)/m\rfloor$ を満たす累積和で、答えを $F(r)-F(l)$ として求める。負の端点は添字を反転して扱い、`a*l+b` や `r-l` が入力型を超える場合にも対応する。
+`floor_sum_normalize` は $a=q_am+r_a$、$b=q_bm+r_b$ に分解する。公開関数内の `prefix` は $F(0)=0$、$F(x+1)-F(x)=\lfloor(ax+b)/m\rfloor$ を満たす累積和で、答えを $F(r)-F(l)$ として求める。負の端点は添字を反転して扱い、`a*l+b` や `r-l` が入力型を超える場合にも対応する。
 
 128 bit の**入力**で積があふれる場合の処理は `utils/mul_add_divmod.hpp` にある。答えを `i128` にすることと、入力を 128 bit まで扱うことは独立した機能。

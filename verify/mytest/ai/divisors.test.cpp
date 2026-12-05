@@ -1,6 +1,6 @@
 #define PROBLEM "https://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=ITP1_1_A"
 
-#include "math/prime/sieve/linear_sieve.hpp"
+#include "math/prime/sieve/eratosthenes.hpp"
 
 vc<ll> trial_divisors(ll n)
 {
@@ -33,7 +33,7 @@ vc<PrimePower<int>> trial_factorize(int n)
 template <class P>
 void check_factorization(int n, const vc<PrimePower<int>> &expected)
 {
-  const auto actual = LinearSieve::factorize<P>(n);
+  const auto actual = Eratosthenes::factorize<P>(n);
   static_assert(FactorizationRange<remove_cv_t<decltype(actual)>>);
   const vc<PrimePower<P>> materialized = actual;
   assert(materialized == vc<PrimePower<P>>(expected.begin(), expected.end()));
@@ -74,7 +74,7 @@ void check_wide()
 
 int main()
 {
-  LinearSieve::reserve(1000000);
+  Eratosthenes::reserve(1000000);
   for (int n = 1; n <= 10000; n++)
   {
     const auto fac = trial_factorize(n);
@@ -100,7 +100,7 @@ int main()
     check_divisors<u128>(fac, expected);
   }
   const vc<PrimePower<int>> many{{2, 1}, {3, 1}, {5, 1}, {7, 1}, {11, 1}, {13, 1}, {17, 1}};
-  const vc<PrimePower<int>> many_actual = LinearSieve::factorize(510510);
+  const vc<PrimePower<int>> many_actual = Eratosthenes::factorize(510510);
   assert(many_actual == many);
   assert(divisors_sorted<int>({}) == vc<ll>({1}));
   assert(divisors_unsorted<int>({}) == vc<ll>({1}));

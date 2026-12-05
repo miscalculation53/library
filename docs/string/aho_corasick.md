@@ -6,7 +6,7 @@ trie に failure link を追加する。根以外の頂点 $s$ の failure link 
 
 Wikipedia の図が参考になりそう https://ja.wikipedia.org/wiki/%E3%82%A8%E3%82%A4%E3%83%9B%E2%80%93%E3%82%B3%E3%83%A9%E3%82%B7%E3%83%83%E3%82%AF%E6%B3%95
 
-このライブラリの仕様について：`AhoCorasick<CHAR_NUM, FIRST = 0>` は `FIRST` から始まる `CHAR_NUM` 種類の値を扱う。
+このライブラリの仕様について：`AhoCorasick<CHAR_NUM, FIRST>` は `FIRST` から始まる `CHAR_NUM` 種類の値を扱う。
 文字列の集合・数列の集合・既存の `Trie<CHAR_NUM, FIRST>` から構築できる。
 大きい文字集合には [SparseAhoCorasick](sparse_aho_corasick.md) を使う。
 
@@ -53,9 +53,9 @@ assert(ac.trie.to_string(*ac.failure(v)) == "b");
 auto tree = ac.failure_tree();
 assert(tree.parent(v) == ac.failure<int>(v));
 
-Trie<3> trie;
+Trie<3, 0> trie;
 int terminal = trie.ensure_node<int>({2, 0, 1});
-AhoCorasick<3> numbers(std::move(trie));
+AhoCorasick<3, 0> numbers(std::move(trie));
 assert(numbers.trie.to_vector<int>(terminal) == vc<int>({2, 0, 1}));
 ```
 
@@ -66,7 +66,7 @@ assert(numbers.trie.to_vector<int>(terminal) == vc<int>({2, 0, 1}));
 #### コンストラクタ
 
 ```cpp
-template <int CHAR_NUM, auto FIRST = 0>
+template <int CHAR_NUM, auto FIRST>
 AhoCorasick()
 template <class Collection>
 AhoCorasick(const Collection& strs)
@@ -77,7 +77,7 @@ explicit AhoCorasick(Trie<CHAR_NUM, FIRST> source)
 
 引数なしでは根だけのオートマトンを作る。
 文字列・数列の集合を渡した場合は、入力順に trie へ挿入して構築する。
-初期化リストでは `AhoCorasick<26, 'a'> ac({"ab", "b"});` や `AhoCorasick<3> ac({{0, 1}, {1}});` と書ける。
+初期化リストでは `AhoCorasick<26, 'a'> ac({"ab", "b"});` や `AhoCorasick<3, 0> ac({{0, 1}, {1}});` と書ける。
 
 既存の trie を渡す場合は、その頂点番号を引き継ぐ。左辺値では trie をコピーし、`std::move` で渡すと所有権を引き継ぐ。
 

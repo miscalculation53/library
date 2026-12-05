@@ -7,7 +7,7 @@
 template <class T>
 using TestRing = conditional_t<is_integral_ext<T>, RingAddSubMul<T>, FieldAddSubMulDiv<T>>;
 
-// 線形篩から独立した試し割りで期待値を求める。
+// 試し割りで期待値を求める。
 vc<PrimePower<int>> trial_factorize(int n)
 {
   vc<PrimePower<int>> res;

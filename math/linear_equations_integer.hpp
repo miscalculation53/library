@@ -6,7 +6,7 @@
 #include "../utils/larger_int.hpp"
 
 /**
- * @brief 二元一次連立方程式の整数解
+ * @brief 二元一次方程式・連立方程式の整数解
  * @docs docs/math/linear_equations_integer.md
  */
 
@@ -18,6 +18,36 @@ struct LinearEquationsIntegerResult
   array<pair<T, T>, 2> basis{};
   CPP_DUMP_DEFINE_DATA(dim, sol, basis);
 };
+
+// ax + by == c の整数解全体を返す。
+// 解がなければ nullopt。値があるとき sol + Σ k_i basis[i] (k_i は整数) が全解。
+// T: 返す特解 sol と基底 basis の各成分の型
+// U: 入力係数 a,b,c、ベズー係数と c/g の積を含む中間値の型
+template <class T = ll, class U = larger_int_t<T>, class A, class B, class C>
+constexpr optional<LinearEquationsIntegerResult<T>>
+linear_equations_integer(A a, B b, C c)
+{
+  const U aa = a, bb = b, cc = c;
+  if constexpr (is_same_v<U, i128> && is_integral_v<A> && is_signed_v<A> && sizeof(A) <= sizeof(ll) &&
+                is_integral_v<B> && is_signed_v<B> && sizeof(B) <= sizeof(ll) &&
+                is_integral_v<C> && is_signed_v<C> && sizeof(C) <= sizeof(ll))
+  {
+    constexpr ull offset = 1ULL << 31;
+    if (((ull(a) + offset) | (ull(b) + offset) | (ull(c) + offset)) < 2 * offset)
+      return linear_equations_integer<T, ll>(ll(aa), ll(bb), ll(cc));
+  }
+  if (aa == 0 && bb == 0)
+  {
+    if (cc != 0) return nullopt;
+    return LinearEquationsIntegerResult<T>{2, {0, 0}, {{{1, 0}, {0, 1}}}};
+  }
+  auto [g, x, y] = extgcd<U>(aa, bb);
+  if (cc % g != 0) return nullopt;
+  const U z = cc / g;
+  return LinearEquationsIntegerResult<T>{1,
+          {T(x * z), T(y * z)},
+          {{{T(bb / g), T(-aa / g)}, {0, 0}}}};
+}
 
 // ax + by == c, dx + ey == f の整数解全体を返す
 // 解がなければ nullopt。値があるとき sol + Σ k_i basis[i] (k_i は整数) が全解
@@ -69,11 +99,5 @@ linear_equations_integer(A a, B b, C c, D d, E e, F f)
   const U p = zero1 ? dd : aa;
   const U q = zero1 ? ee : bb;
   const U r = zero1 ? ff : cc;
-  auto [g, x, y] = extgcd<U>(p, q);
-  if (r % g != 0)
-    return nullopt;
-  const U z = r / g;
-  return LinearEquationsIntegerResult<T>{1,
-          {T(x * z), T(y * z)},
-          {{{T(q / g), T(-p / g)}, {0, 0}}}};
+  return linear_equations_integer<T, U>(p, q, r);
 }

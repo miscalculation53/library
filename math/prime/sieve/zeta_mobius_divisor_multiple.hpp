@@ -1,7 +1,7 @@
 #pragma once
 
 #include "template/template_all_but_modint.hpp"
-#include "math/prime/sieve/linear_sieve.hpp"
+#include "math/prime/sieve/eratosthenes.hpp"
 #include "algebra/algebra_basic_ops.hpp"
 #include "../../modint/internal_mod32.hpp"
 
@@ -18,7 +18,7 @@ vc<typename M::S> zeta_divisor(const vc<typename M::S> &a)
 {
   const int n = SZ<int>(a) - 1;
   auto b = a;
-  fec(p : LinearSieve::primes(n))
+  fec(p : Eratosthenes::primes(n))
   {
     for (int i = 1; i * p <= n; i++)
       b[i * p] = M::op(b[i * p], b[i]);
@@ -35,7 +35,7 @@ vc<typename G::S> mobius_divisor(const vc<typename G::S> &a)
 {
   const int n = SZ<int>(a) - 1;
   auto b = a;
-  fec(p : LinearSieve::primes(n))
+  fec(p : Eratosthenes::primes(n))
   {
     for (int i = n / p; i >= 1; i--)
       if constexpr (internal::ordinary_mod32_add_group<G>::value)
@@ -54,7 +54,7 @@ vc<typename M::S> zeta_multiple(const vc<typename M::S> &a)
 {
   const int n = SZ<int>(a) - 1;
   auto b = a;
-  fec(p : LinearSieve::primes(n))
+  fec(p : Eratosthenes::primes(n))
   {
     for (int i = n / p; i >= 1; i--)
       b[i] = M::op(b[i], b[i * p]);
@@ -71,7 +71,7 @@ vc<typename G::S> mobius_multiple(const vc<typename G::S> &a)
 {
   const int n = SZ<int>(a) - 1;
   auto b = a;
-  fec(p : LinearSieve::primes(n))
+  fec(p : Eratosthenes::primes(n))
   {
     for (int i = 1; i * p <= n; i++)
       if constexpr (internal::ordinary_mod32_add_group<G>::value)

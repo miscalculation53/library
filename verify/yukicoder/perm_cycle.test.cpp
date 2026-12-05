@@ -18,7 +18,7 @@
 using mint = modint998244353;
 
 #include "algo/perm_cycle.hpp"
-#include "math/prime/sieve/linear_sieve.hpp"
+#include "math/prime/sieve/eratosthenes.hpp"
 
 void init() {}
 
@@ -37,7 +37,7 @@ void main2()
   vl E(N + 1, 0);
   fec(c : C)
   {
-    auto fac = LinearSieve::factorize(c.size());
+    auto fac = Eratosthenes::factorize(c.size());
     fec(pp : fac) chmax(E.at(pp.p), pp.e);
   }
   mint ans = 2;

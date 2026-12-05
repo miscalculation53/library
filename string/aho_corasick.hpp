@@ -10,7 +10,7 @@
  * @docs docs/string/aho_corasick.md
  */
 
-template <int CHAR_NUM, auto FIRST = 0>
+template <int CHAR_NUM, auto FIRST>
 struct AhoCorasick
 {
 private:

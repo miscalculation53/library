@@ -9,7 +9,7 @@
 素因数分解形は `PrimePower<P>` を列挙する範囲として受け取る。
 `FactorizationRange<F>` は、`const F` が `PrimePower<P>` を値または参照で返す forward range であることを表す。
 イテレータのコピーは独立に進められ、同じ範囲を複数回走査できる。
-`vector`、`array`、`span`、線形篩の `FactorRange`、`StoredFactorization` を同じ関数へ渡せる。
+`vector`、`array`、`span`、エラトステネスの篩の `FactorRange`、`StoredFactorization` を同じ関数へ渡せる。
 数学的な素因数分解では各素因数を一度ずつ持ち、指数は正とし、$1$ は空の範囲で表す。
 この文書のテンプレート表記は C++20 の concept を使う。C++17 でも同じ関数を利用できる。
 C++17 では値を返す反復子を入力イテレータとして公開し、独立に複数回走査できる性質を本ライブラリの trait で判定する。

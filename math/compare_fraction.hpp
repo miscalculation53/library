@@ -32,17 +32,17 @@ constexpr int compare_fraction(A a, B b, C c, D d)
       return direction * (int(left > right) - int(left < right));
     }
   }
-  using W = larger_int_t<U>;
-  W left, right;
-  if constexpr (sizeof(W) > sizeof(U))
+  if constexpr (sizeof(U) < sizeof(u128))
   {
-    left = W(x) * W(w); right = W(z) * W(y);
+    using W = larger_int_t<U>;
+    W left = W(x) * W(w), right = W(z) * W(y);
     return direction * (int(left > right) - int(left < right));
   }
   else
   {
-    bool overflow1 = __builtin_mul_overflow(W(x), W(w), &left);
-    bool overflow2 = __builtin_mul_overflow(W(z), W(y), &right);
+    U left = 0, right = 0;
+    bool overflow1 = __builtin_mul_overflow(x, w, &left);
+    bool overflow2 = __builtin_mul_overflow(z, y, &right);
     if (overflow1 != overflow2) return direction * (overflow1 ? 1 : -1);
     if (!overflow1) return direction * (int(left > right) - int(left < right));
   }

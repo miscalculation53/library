@@ -76,7 +76,18 @@ namespace cpp_dump::_detail
   inline auto export_object_generic(
       const T &value, const string &indent, size_t last_line_length,
       size_t current_depth, bool fail_on_newline, const export_command &command
-  ) -> enable_if_t<!has_dump_data<T>, decltype(value.content(), string())>
+  ) -> enable_if_t<!has_dump_data<T> && library_dump_detail::is_map<T>, string>
+  {
+    return export_map_content(value, indent, last_line_length, current_depth,
+                              fail_on_newline, command,
+                              [](const auto &x) -> const auto & { return x; });
+  }
+
+  template <class T>
+  inline auto export_object_generic(
+      const T &value, const string &indent, size_t last_line_length,
+      size_t current_depth, bool fail_on_newline, const export_command &command
+  ) -> enable_if_t<!has_dump_data<T> && !library_dump_detail::is_map<T>, decltype(value.content(), string())>
   {
     string class_name = es::class_name(get_typename<T>());
     _p_CPP_DUMP_DEFINE_EXPORT_OBJECT_COMMON1;

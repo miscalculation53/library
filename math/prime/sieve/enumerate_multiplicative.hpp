@@ -2,7 +2,7 @@
 
 #include "template/template_all_but_modint.hpp"
 #include "algebra/from_integer.hpp"
-#include "math/prime/sieve/linear_sieve.hpp"
+#include "math/prime/sieve/eratosthenes.hpp"
 
 /**
  * @brief 乗法的関数のテーブル
@@ -29,18 +29,18 @@ namespace internal
 // R: 可換環
 // f_primepower: f(p^e) を計算する関数 (引数は .p, .e, .pe を持つ)
 // f(1), ..., f(n) を返す
-// f(p^e) と環の演算が O(1) 時間で計算できるとき O(n) 時間
+// LPF 表の準備後、f(p^e) と環の演算が O(1) 時間なら O(n) 時間。初回は篩に O(n log log n) 時間を使う。
 template <class R, class F>
 vc<typename R::S> enumerate_multiplicative(int n, const F &f_primepower)
 {
   assert(0 <= n);
-  LinearSieve::reserve(n);
+  const auto lpf = Eratosthenes::lpf_table(n);
   vc<typename R::S> res(n + 1, R::e0());
   if (n >= 1)
     res[1] = R::e1();
   for (int d = 2; d <= n; d++)
   {
-    const auto q = LinearSieve::lpf_[d];
+    const auto q = lpf[d];
     if (d == q.pe)
       res[d] = internal::eval_primepower<R>(f_primepower, q);
     else
@@ -51,7 +51,7 @@ vc<typename R::S> enumerate_multiplicative(int n, const F &f_primepower)
 
 // f_primepower: f(p^e) を計算する関数 (引数は .p, .e, .pe を持つ)
 // f(1), ..., f(n) を返す
-// f(p^e) が O(1) 時間のとき、O(n) 時間
+// LPF 表の準備後、f(p^e) と乗算が O(1) 時間なら O(n) 時間。初回は篩に O(n log log n) 時間を使う。
 template <class F>
 auto enumerate_multiplicative(int n, const F &f_primepower)
 {
@@ -67,13 +67,13 @@ template <class R, class F>
 vc<typename R::S> enumerate_completely_multiplicative(int n, const F &f_primepower)
 {
   assert(0 <= n);
-  LinearSieve::reserve(n);
+  const auto lpf = Eratosthenes::lpf_table(n);
   vc<typename R::S> res(n + 1, R::e0());
   if (n >= 1)
     res[1] = R::e1();
   for (int d = 2; d <= n; d++)
   {
-    const int p = LinearSieve::lpf_[d].p;
+    const int p = lpf[d].p;
     if (d == p)
       res[d] = internal::eval_primepower<R>(f_primepower, PrimePower<int>(p, 1, p));
     else
@@ -127,7 +127,8 @@ inline constexpr auto pow_inv_primepower = [](ll k)
     using S = typename R::S;
     if (k == 0 || q.e == 0)
       return R::e1();
-    if (S::mod() % q.p == 0)
+    const auto mod = S::mod();
+    if (mod == 1 || mod % q.p == 0)
       return R::e0();
     return pow_monoid<MonoidOfSemiRingMul<R>>(
       R::inv(from_integer<R>(q.pe)), k);

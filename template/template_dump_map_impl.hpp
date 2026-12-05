@@ -45,6 +45,38 @@ namespace cpp_dump::_detail
 
 #include <cpp-dump.hpp>
 
+namespace library_dump_detail
+{
+  template <class Map>
+  struct MapTraits {};
+
+  template <class Map, class = void>
+  inline constexpr bool is_map = false;
+  template <class Map>
+  inline constexpr bool is_map<Map, void_t<typename MapTraits<Map>::Range>> = true;
+
+  template <class Map>
+  struct DirectMap
+  {
+    using Range = Map;
+    static const Range &content(const Map &value) { return value; }
+  };
+
+  template <class Range>
+  struct MapContent
+  {
+    const Range &range;
+    using Entry = decay_t<decltype(*declval<const Range &>().begin())>;
+    using key_type = remove_const_t<typename Entry::first_type>;
+    using mapped_type = typename Entry::second_type;
+    auto begin() const { return range.begin(); }
+    auto end() const { return range.end(); }
+    size_t size() const { return range.size(); }
+    bool empty() const { return range.empty(); }
+    const Range &content() const { return range; }
+  };
+}
+
 namespace cpp_dump::options
 {
   inline string map_key_color = "\x1b[36m";
@@ -180,5 +212,18 @@ namespace cpp_dump::_detail
   _p_LIBRARY_DEFINE_MAP_EXPORT(unordered_map)
   _p_LIBRARY_DEFINE_MAP_EXPORT(unordered_multimap)
 #undef _p_LIBRARY_DEFINE_MAP_EXPORT
+
+  template <class Map, class Format>
+  string export_map_content(
+      const Map &value, const string &indent, size_t last_line_length,
+      size_t current_depth, bool fail_on_newline, const export_command &command,
+      const Format &format)
+  {
+    auto &&entries = library_dump_detail::MapTraits<Map>::content(value);
+    using Range = remove_reference_t<decltype(entries)>;
+    return export_library_map(library_dump_detail::MapContent<Range>{entries},
+                              indent, last_line_length, current_depth,
+                              fail_on_newline, command, format);
+  }
 }
 #endif

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 from bisect import bisect_left
+from concurrent.futures import as_completed, ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -85,6 +86,9 @@ def mask_ranges(api, text: str, ranges: list[tuple[int, int, str]]) -> str:
 
 def definition_candidates(api, text: str, owners: list[str | None], *, include_declarations=False):
     lines = text.splitlines(keepends=True)
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
     visible = api.preprocessor_lines(text)
     tokens = api.structural_tokens(lines)
     candidates = []
@@ -96,7 +100,7 @@ def definition_candidates(api, text: str, owners: list[str | None], *, include_d
         if re.match(r"\s*(?:if|else|for|while|switch|catch|return|co_return|static_assert|assert|case|do|using)\b", line):
             continue
         start = api.template_prefix_start(lines, i, tokens)
-        tail = "".join(lines[start:])
+        tail = text[offsets[start]:]
         body = api.function_body_span(tail)
         if body is None and not include_declarations:
             continue
@@ -119,7 +123,8 @@ def definition_candidates(api, text: str, owners: list[str | None], *, include_d
             source if body is not None else source.rstrip()[:-1] + "{}", name)
         if declaration is None:
             continue
-        if set(api.code_identifiers(source[:body[0]] if body is not None else source)).intersection({"extern", "__declspec"}):
+        header = source[:body[0]] if body is not None else source
+        if re.search(r"\)\s*(?:noexcept\s*)?:(?!:)", header) or set(api.code_identifiers(header)).intersection({"extern", "__declspec"}):
             continue
         candidates.append(api.Removal(start, end, owners[i], name))
     unique = {}
@@ -170,7 +175,7 @@ def function_scopes(api, text, candidates):
     tokens = api.structural_tokens(lines)
     scopes = []
     for i, line in enumerate(api.preprocessor_lines(text)):
-        match = re.match(r"\s*(?:(?:inline\s+)?namespace\s*([\w:]*)|(?:struct|class)\s+(\w+))\s*(?:[<{:]|$)", line)
+        match = re.match(r"\s*(?:template\s*<.*>\s*)?(?:(?:inline\s+)?namespace\s*([\w:]*)|(?:struct|class)\s+(\w+))\s*(?:[<{:]|$)", line)
         if match:
             end = api.find_braced_entity_end(tokens, i)
             if end is not None:
@@ -577,12 +582,14 @@ def tidy_checkpoint(api, text: str, *, original: str, observers=frozenset()) -> 
     return "".join(output)
 
 
-def finish_layout(api, text: str, original: str, owners, *, feature_token=None) -> str:
+def finish_layout(api, text: str, original: str, owners, *, feature_token=None, library_spacing=None) -> str:
     lines = text.splitlines(keepends=True)
+    newlines = [match.start() for match in re.finditer("\n", text)]
+    raw = []
+    comments = list(api.comment_spans(text, raw_spans=raw))
     directive_comments = set()
-    for start, end in api.comment_spans(text):
-        first = text.count("\n", 0, start)
-        directive_comments.update(range(first, text.count("\n", 0, max(start, end - 1)) + 1))
+    for start, end in comments:
+        directive_comments.update(range(bisect_left(newlines, start), bisect_left(newlines, end - 1) + 1))
     stack, conditions = [], []
     visible = api.preprocessor_lines(text)
     portable = re.compile(r"__STDCPP_FLOAT128_T__|LIBRARY_HAS_FLOAT128|LIBRARY_USE_QUADMATH")
@@ -601,15 +608,12 @@ def finish_layout(api, text: str, original: str, owners, *, feature_token=None) 
                 a <= end and start <= b for a, b in protected_conditions):
             for i in directives:
                 lines[i] = "\n"
-    raw = []
     protected = set()
-    comments = list(api.comment_spans(text, raw_spans=raw))
-    links = {text.count("\n", 0, start) for start, end in comments
+    links = {bisect_left(newlines, start) for start, end in comments
              if api.LIBRARY_SOURCE_LINK.fullmatch(text[start:end])}
     for start, end in comments + raw:
-        first = text.count("\n", 0, start)
-        protected.update(range(first, first + text.count("\n", start, end) + 1))
-    live = {owner for line, owner in zip(api.preprocessor_lines(text), owners)
+        protected.update(range(bisect_left(newlines, start), bisect_left(newlines, end) + 1))
+    live = {owner for line, owner in zip(visible, owners)
             if line.strip() and not re.match(r"\s*#\s*(?:if|ifdef|ifndef|elif|else|endif|line)\b", line)}
     originals = original.splitlines(keepends=True)
     for i, (line, before) in enumerate(zip(lines, originals)):
@@ -619,7 +623,26 @@ def finish_layout(api, text: str, original: str, owners, *, feature_token=None) 
             lines[i] = "\n"
         elif i not in protected and line != before and not line.rstrip().endswith("\\"):
             lines[i] = line.rstrip(" \t\r\n") + ("\n" if line.endswith("\n") else "")
-    return api.compact_source_links(compact_lines(api, "".join(lines)))
+    result = "".join(lines)
+    if library_spacing is not None:
+        from submission_layout import compact_library_layout
+        result = compact_library_layout(api, result, [owner is not None for owner in owners], spacing=library_spacing)
+    return api.compact_source_links(compact_lines(api, result))
+
+
+def priority_layout(api, text, original, owners, feature_token, writer, limit, result=None):
+    if result is None:
+        result = finish_layout(api, text, original, owners, feature_token=feature_token)
+    if (writer.display_layout is None or not writer.allow_library_compaction(result, limit)
+            or writer.stamp_size + len(result.encode().translate(None, b" \t\r\n")) >= limit):
+        return result
+    from submission_layout import LOCATION_OBSERVERS
+    for spacing in ("normal", "tight", "flush"):
+        compact = finish_layout(api, text, original, owners, feature_token=feature_token, library_spacing=spacing)
+        compact = tidy_checkpoint(api, compact, original=original, observers=LOCATION_OBSERVERS)
+        if writer.below_limit(compact, limit):
+            return compact
+    return result
 
 
 def optional_feature_ranges(api, text, owners):
@@ -646,8 +669,6 @@ def cache_key(text: str, compiler) -> str:
     stat = executable.stat()
     data = [text, str(executable), stat.st_mtime_ns, stat.st_size, compiler.standard,
             compiler.extra_args, [str(p) for p in compiler.include_paths],
-            compiler.submission_whole_program,
-            compiler.submission_optimization,
             {name: os.environ.get(name) for name in ("CPLUS_INCLUDE_PATH", "CPATH", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET")},
             Path(__file__).read_text(), Path(__file__).with_name("submit_code.py").read_text()]
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
@@ -949,8 +970,7 @@ def prune_optimized_declarations(api, text, *, compiler, writer, reporter, keep_
             reporter.phase("optimized", f"checking {len(items)} unused declaration(s) at -O2")
             if verification.object_signature(candidate) != reference:
                 return False
-            linked = verification._run([verification.cxx, str(verification.directory / "semantic.o"),
-                "-o", str(verification.executable), *verification.extra_args, "-lquadmath"])
+            linked = verification.link_object(verification.directory / "semantic.o")
             if linked.returncode:
                 return False
             accepted.update(items)
@@ -970,9 +990,166 @@ def prune_optimized_declarations(api, text, *, compiler, writer, reporter, keep_
         return result
 
 
+def prepare_primary_source(api, original, text, owners, feature_token, compiler):
+    with api.CompilerWorkspace(cxx=compiler.cxx, standard=compiler.standard, include_paths=compiler.include_paths,
+            extra_args=compiler.extra_args, timeout=compiler.timeout, reporter=compiler.reporter) as preprocessing:
+        try:
+            current = freeze_conditions(api, text, preprocessing, owners)
+            if current is None:
+                return None
+            macros = unused_macro_candidates(api, current, owners, preprocessing)
+        except api.ToolError:
+            return None
+    offsets = [0]
+    for line in current.splitlines(keepends=True):
+        offsets.append(offsets[-1] + len(line))
+
+    trimmed = mask_ranges(api, current, [(offsets[item.start], offsets[item.end + 1], "") for item in macros])
+    return current, trimmed, offsets, finish_layout(api, trimmed, original, owners, feature_token=feature_token)
+
+
+def oversized_unconditional_code(api, text, limit):
+    depth = size = 0
+    for line in api.preprocessor_lines(text):
+        if api.CONDITIONAL_OPEN_DIRECTIVE.match(line):
+            depth += 1
+        elif api.CONDITIONAL_CLOSE_DIRECTIVE.match(line):
+            depth -= 1
+        elif not depth and not line.lstrip().startswith(("#", "%:")):
+            size += len(line.strip())
+            if size >= limit:
+                return True
+    return False
+
+
+def primary_object(api, compiler, source, *, reference=False):
+    with api.CompilerWorkspace(cxx=compiler.cxx, standard=compiler.standard, include_paths=compiler.include_paths,
+            extra_args=compiler.extra_args, timeout=compiler.timeout, reporter=compiler.reporter,
+            keep_unused_functions=False, whole_program=compiler.submission_whole_program,
+            optimization="-O2") as verification:
+        try:
+            digest = verification.object_signature(source, pch=False, record_details=False, dump_functions=reference)
+            if digest is None:
+                return None, ""
+            if reference:
+                return digest, verification.read_function_headers()
+            if verification.link_object(verification.directory / "semantic.o").returncode:
+                return None, ""
+        except api.ToolError:
+            return None, ""
+        return digest, ""
+
+
+def primary_declaration_candidate(api, original, proposal, owners, offsets, compiler, fits, layout):
+    lines = proposal.splitlines(keepends=True)
+    directives = {}
+    continued = False
+    for row, view in enumerate(api.preprocessor_lines(proposal)):
+        if continued or re.match(r"^\s*(?:#|%:)\s*(?:if|ifdef|ifndef|elif|elifdef|elifndef|else|endif)\b", view):
+            directives[row] = lines[row]
+            continued = bool(api.COMMENT_LINE_SPLICE.search(lines[row]))
+
+    def remove(source, items):
+        masked = mask_ranges(api, source, [(offsets[item.start], offsets[item.end + 1], "") for item in items])
+        rows = masked.splitlines(keepends=True)
+        for row, directive in directives.items():
+            rows[row] = directive
+        return "".join(rows)
+
+    functions = definition_candidates(api, proposal, owners, include_declarations=True)
+    portable_text = "".join("\n" if owner and owner.startswith("float_") else line
+                            for line, owner in zip(proposal.splitlines(keepends=True), owners))
+    roots = api.DEFAULT_KEEP_FUNCTIONS | api.portable_body_dependencies(portable_text, functions)
+    unused = api.unreferenced_function_candidates(proposal, functions, roots)
+    proposal = remove(proposal, unused)
+    formatted = layout(proposal)
+    if fits(formatted):
+        return formatted
+    _, portable = api.wrap_portable_conditionals(proposal)
+    protected_names = set(api.code_identifiers("\n".join([*portable.values(), *(compiler.source_conditionals or ())])))
+    keep = compiler.external_identifiers(original) | api.DEFAULT_KEEP_FUNCTIONS | protected_names
+    macros = compiler.dangerous_macro_names(original)
+    for step in range(2):
+        declarations = api.unreferenced_declaration_candidates(
+            proposal, keep, macros, include_friend_types=True, include_structured_constants=True)
+        if not declarations:
+            break
+        proposal = remove(proposal, declarations)
+        formatted = layout(proposal)
+        if fits(formatted) or step:
+            break
+        proposal = remove(proposal, api.unreferenced_function_candidates(proposal, functions, roots))
+        formatted = layout(proposal)
+        if fits(formatted):
+            break
+    return formatted
+
+
+def try_primary_declarations(api, original, trimmed, owners, offsets, feature_token, compiler, writer, limit, target,
+                             keep_comments, reference=None):
+    def fits(value):
+        return value is not None and writer.below_limit(value, limit)
+
+    def layout(source):
+        return priority_layout(api, source, original, owners, feature_token, writer, limit)
+
+    def eligible(value):
+        if value is not None and not fits(value) and writer.display_layout is not None:
+            value = writer.display_layout.priority_candidate(value, limit)
+        if (not fits(value) or writer.below_limit(value, target) or not compiler.preserves_source_conditionals(value)
+                or set(keep_comments) - set(api.source_comments(value))):
+            return None
+        return value
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        if reference is None:
+            reference = pool.submit(primary_object, api, compiler, original, reference=True)
+        features = optional_feature_ranges(api, trimmed, owners)
+        features.extend((offsets[i], offsets[i + 1], "") for i, owner in enumerate(owners)
+                        if owner == "arithmetic_declarations")
+        base = mask_ranges(api, trimmed, features)
+        lexical = primary_declaration_candidate(api, original, base, owners, offsets, compiler, fits, layout)
+        first = eligible(lexical)
+        proofs = {}
+        if first is not None:
+            proofs[pool.submit(primary_object, api, compiler, first)] = first
+        digest, headers = reference.result()
+        if digest is None:
+            return
+
+        def publish(done):
+            for proof in done:
+                if proof.result()[0] == digest:
+                    writer.save(f"verified {limit:,} B checkpoint", proofs[proof])
+                    return True
+            return False
+
+        if publish([proof for proof in proofs if proof.done()]):
+            return
+        if headers and any(owners):
+            groups = definition_groups(api, base, owners, compiler, instantiated=headers)
+            bodies = mask_ranges(api, base, [edit for edits in groups.values() for edit in edits])
+            guided = layout(bodies)
+            if not fits(guided) and first is None and bodies != base:
+                guided = primary_declaration_candidate(api, original, bodies, owners, offsets, compiler, fits, layout)
+            second = eligible(guided)
+            if publish([proof for proof in proofs if proof.done()]):
+                return
+            if second is not None and second != first:
+                proofs[pool.submit(primary_object, api, compiler, second)] = second
+        publish(as_completed(proofs))
+
+
 def try_cleanup(api, text: str, *, compiler, writer, reporter, target_bytes: int | None,
                 keep_comments=(), feature_token: str | None = None,
                 priority_bytes: int | None = None) -> str | None:
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        return cleanup_features(api, text, compiler, writer, reporter, target_bytes, keep_comments,
+                                feature_token, priority_bytes, pool)
+
+
+def cleanup_features(api, text, compiler, writer, reporter, target_bytes, keep_comments, feature_token,
+                     priority_bytes, pool):
     if target_bytes is None or feature_token is None or not any(line.startswith(marker(feature_token, True)) for line in text.splitlines()):
         return None
     names = set(api.code_identifiers(text))
@@ -988,7 +1165,34 @@ def try_cleanup(api, text: str, *, compiler, writer, reporter, target_bytes: int
     compiler.source_feature_token = feature_token
     if compiler.source_conditionals is None:
         compiler.source_conditionals = api.source_conditional_blocks(text, [owner is None for owner in owners])
-    macros = compiler.all_macro_definitions(text)
+    required_comments = set(keep_comments) | set(api.important_comments(initial))
+    keep = required_comments.copy()
+    keep.update(comment for comment in api.source_comments(initial) if api.LIBRARY_SOURCE_LINK.fullmatch(comment))
+    initial = api.strip_comments(initial, keep)
+    if len(initial.splitlines()) != len(owners):
+        return None
+    key = cache_key(normalized + json.dumps(sorted(keep)), compiler)
+    cache_root = Path(os.environ.get("SUBMIT_CODE_CACHE_DIR", str(Path(tempfile.gettempdir()) / "library-submit-code-pch")))
+    cache = cache_root / "feature-results" / (key + ".json")
+    need_primary = priority_bytes is not None and priority_bytes not in writer.reached_limits
+    prepared = None
+    reference_future = None
+    compiler.submission_whole_program = not names.intersection({"extern", "externally_visible", "weak", "alias"}) and re.search(
+        r"\boperator\s+(?:new|delete)\b", api.strip_comments(text)) is None
+    if need_primary and not cache.is_file():
+        analysis = pool.submit(compiler.all_macro_definitions, text)
+        if oversized_unconditional_code(api, initial, priority_bytes):
+            reference_future = pool.submit(primary_object, api, compiler, text, reference=True)
+        prepared = prepare_primary_source(api, text, initial, owners, feature_token, compiler)
+        if prepared is None:
+            return None
+        if reference_future is None and not writer.below_limit(prepared[-1], priority_bytes):
+            reference_future = pool.submit(primary_object, api, compiler, text, reference=True)
+        macros = analysis.result()
+    else:
+        macros = compiler.all_macro_definitions(text)
+    if compiler.uses_counter_macro(text):
+        return None
     dependencies = {name: set(api.code_identifiers("\n".join(bodies))) for name, bodies in macros.items()}
     roots = names - {"assert"}
     pending, expanded = list(roots), set(roots)
@@ -1012,7 +1216,6 @@ def try_cleanup(api, text: str, *, compiler, writer, reporter, target_bytes: int
     if expanded.intersection({"__OPTIMIZE__", "__OPTIMIZE_SIZE__", "__NO_INLINE__", "__FAST_MATH__", "__COUNTER__"}):
         return None
     cacheable = not expanded.intersection({"__TIME__", "__DATE__", "__TIMESTAMP__", "__COUNTER__", "__has_include"})
-    keep = set(keep_comments) | set(api.important_comments(initial))
     untrusted = "".join("\n" if owner and (owner.startswith("float_") or owner == "scalar_power") else line
                         for line, owner in zip(initial.splitlines(keepends=True), owners))
     quad_names = ("acos|acosh|asin|asinh|atan|atanh|atan2|cbrt|ceil|cos|cosh|erf|erfc|exp|exp2|expm1|"
@@ -1021,48 +1224,42 @@ def try_cleanup(api, text: str, *, compiler, writer, reporter, target_bytes: int
                   "llround|ilogb|finite|isinf|isnan|signbit|nextafter|copysign|fdim|fmax|fmin|fmod|remainder")
     if re.search(rf"\b\w*(?:f128|float128|flt128)\w*\b|\b(?:{quad_names})q\s*\(|\d[\w.']*[qQ]\b", api.strip_comments(untrusted), re.I):
         return None
-    keep.update(comment for comment in api.source_comments(initial) if api.LIBRARY_SOURCE_LINK.fullmatch(comment))
-    initial = api.strip_comments(initial, keep)
-    if len(initial.splitlines()) != len(owners):
-        return None
-    compiler.submission_whole_program = not names.intersection({"extern", "externally_visible", "weak", "alias"}) and re.search(
-        r"\boperator\s+(?:new|delete)\b", api.strip_comments(text)) is None
     compiler.submission_optimization = "-Og" if compiler.submission_whole_program and not expanded.intersection({
         "__builtin_constant_p", "__builtin_object_size", "__builtin_dynamic_object_size"}) else "-O2"
-    context = compiler.preprocessed_code_fingerprint(text)
-    if context is None:
-        return None
-    key = cache_key(normalized + context + json.dumps(sorted(keep)), compiler)
-    cache_root = Path(os.environ.get("SUBMIT_CODE_CACHE_DIR", str(Path(tempfile.gettempdir()) / "library-submit-code-pch")))
-    cache = cache_root / "feature-results" / (key + ".json")
+    mode = [compiler.submission_whole_program, compiler.submission_optimization]
     try:
         record = json.loads(cache.read_text()) if cacheable else {}
         if all(Path(path).is_file() and hashlib.sha256(Path(path).read_bytes()).hexdigest() == digest
                for path, digest in record["dependencies"].items()):
             result = record["text"]
-            if hashlib.sha256(result.encode()).hexdigest() == record["text_sha256"] and writer.below_limit(result, target_bytes):
+            if (record["mode"] == mode and hashlib.sha256(result.encode()).hexdigest() == record["text_sha256"] and writer.below_limit(result, target_bytes)
+                    and record["context"] is not None and record["context"] == compiler.preprocessed_code_fingerprint(text)):
                 writer.save("cached feature selection", result)
                 reporter.phase("features", "reused the verified result")
                 return result
     except (OSError, ValueError, KeyError):
         pass
     reporter.phase("features", "checking optional definition groups")
-    current = freeze_conditions(api, initial, compiler, owners)
+    if need_primary and prepared is None:
+        prepared = prepare_primary_source(api, text, initial, owners, feature_token, compiler)
+        if prepared is None:
+            return None
+    current = prepared[0] if prepared is not None else freeze_conditions(api, initial, compiler, owners)
     if current is None:
         return None
     checkpoint = None
-    if priority_bytes is not None:
-        macros = unused_macro_candidates(api, current, owners, compiler)
-        if macros:
-            positions = [0]
-            for line in current.splitlines(keepends=True):
-                positions.append(positions[-1] + len(line))
-            trimmed = mask_ranges(api, current, [(positions[item.start], positions[item.end + 1], "") for item in macros])
+    if prepared is not None:
+        _, trimmed, offsets, candidate = prepared
+        if writer.below_limit(candidate, priority_bytes):
+            context = compiler.preprocessed_code_fingerprint(text)
+            if context is not None and compiler.preprocessed_code_fingerprint(candidate) == context:
+                checkpoint = candidate
         else:
-            trimmed = current
-        candidate = finish_layout(api, trimmed, text, owners, feature_token=feature_token)
-        if writer.below_limit(candidate, priority_bytes) and compiler.preprocessed_code_fingerprint(candidate) == context:
-            checkpoint = candidate
+            try_primary_declarations(api, text, trimmed, owners, offsets, feature_token, compiler, writer,
+                                     priority_bytes, target_bytes, required_comments, reference_future)
+    context = compiler.preprocessed_code_fingerprint(text)
+    if context is None:
+        return None
     valid, diagnostic = compiler.validate_submission(text)
     if not valid:
         return None
@@ -1106,7 +1303,7 @@ def try_cleanup(api, text: str, *, compiler, writer, reporter, target_bytes: int
         cache.parent.mkdir(parents=True, exist_ok=True)
         if cacheable:
             api.atomic_write(cache, json.dumps({"text": result, "text_sha256": hashlib.sha256(result.encode()).hexdigest(),
-                                              "dependencies": dependencies}))
+                                              "dependencies": dependencies, "context": context, "mode": mode}))
         reporter.phase("features", f"verified checkpoint at {writer.size(result):,} B; continuing cleanup")
         return result
 
@@ -1126,6 +1323,10 @@ def try_cleanup(api, text: str, *, compiler, writer, reporter, target_bytes: int
             return
         formatted = finish_layout(api, candidate, text, owners, feature_token=feature_token)
         if not writer.below_limit(formatted, priority_bytes):
+            compact = priority_layout(api, candidate, text, owners, feature_token, writer, priority_bytes, formatted)
+            if not writer.below_limit(compact, priority_bytes) or not compiler.same_submission_layout(candidate, compact):
+                return
+            writer.save(f"verified {priority_bytes:,} B checkpoint", compact)
             return
         fingerprint = compiler.preprocessed_code_fingerprint(candidate)
         if fingerprint is not None and compiler.preprocessed_code_fingerprint(formatted) == fingerprint:

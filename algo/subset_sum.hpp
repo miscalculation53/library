@@ -154,6 +154,9 @@ public:
   }
 };
 
+// コンストラクタ: a, smax
+// smax はクエリで聞かれる target の値の最大値
+// a は負要素を持ってもよい
 struct SubsetSum
 {
 private:

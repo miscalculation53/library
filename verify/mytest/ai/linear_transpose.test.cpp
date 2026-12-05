@@ -62,7 +62,7 @@ void test_basic()
   {
     auto x = random_vector<T>(n + 1);
     vc<int> primes;
-    for (auto p : LinearSieve::primes(n)) primes.push_back(p);
+    for (auto p : Eratosthenes::primes(n)) primes.push_back(p);
     assert(divisor_zeta(x, primes) == zeta_divisor<MonoidAdd<T>>(x));
     assert(divisor_zeta_transpose(x, x.size(), primes) == zeta_multiple<MonoidAdd<T>>(x));
   }

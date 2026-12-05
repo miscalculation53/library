@@ -59,7 +59,12 @@ namespace cpp_dump
   };
 
   template <class T>
-  inline constexpr bool rat_is_map = false;
+  inline constexpr bool rat_is_map =
+#ifdef LOCAL
+      library_dump_detail::is_map<T>;
+#else
+      false;
+#endif
   template <class... Args>
   inline constexpr bool rat_is_map<std::map<Args...>> = true;
   template <class... Args>
@@ -77,6 +82,11 @@ namespace cpp_dump
 #ifdef LOCAL
       if constexpr (_detail::is_value_with_command<T>)
         return can_convert<decltype(std::declval<T>().value)>();
+      else if constexpr (library_dump_detail::is_map<std::remove_cvref_t<T>>)
+      {
+        using Range = typename library_dump_detail::MapTraits<std::remove_cvref_t<T>>::Range;
+        return can_convert<decltype(*std::declval<const Range &>().begin())>();
+      }
       else
 #endif
       if constexpr (std::ranges::range<T>)
@@ -145,6 +155,9 @@ namespace cpp_dump
                                 current_depth, fail_on_newline, value.command);
     else if constexpr (!rat_closure::can_convert<const U &>())
       return render(value);
+    else if constexpr (library_dump_detail::is_map<U>)
+      return _detail::export_map_content(value, indent, last_line_length, current_depth,
+                                        fail_on_newline, command, rat_closure{});
     else if constexpr (_detail::is_map<U>)
       return _detail::export_library_map(value, indent, last_line_length, current_depth,
                                         fail_on_newline, command, rat_closure{});

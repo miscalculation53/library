@@ -222,7 +222,7 @@ private:
   {
     const int n = int(a.size()) - 1;
     vc<S> res(b);
-    for (int p : LinearSieve::primes(n))
+    for (int p : Eratosthenes::primes(n))
     {
       for (int i = n / p; i >= 1; i--)
       {
@@ -306,7 +306,7 @@ public:
 
   // h * g = *this を満たす h
   // 整数型では各除算が割り切れることを仮定
-  // 両方が乗法的: O(n)
+  // 両方が乗法的: LPF 表の準備後 O(n)、初回の構築には O(n log log n)
   // g のみ乗法的: O(n loglog n)
   // 一般: O(n log n)
   DirichletSeries operator/(const DirichletSeries &g) const
@@ -316,11 +316,11 @@ public:
       return DirichletSeries(vc<S>{R::e0()}, multiplicative_ && g.multiplicative_);
     if (multiplicative_ && g.multiplicative_)
     {
-      LinearSieve::reserve(n_);
+      const auto lpf = Eratosthenes::lpf_table(n_);
       DirichletSeries res = unit(n_);
       for (int i = 2; i <= n_; i++)
       {
-        const auto q = LinearSieve::lpf_[i];
+        const auto q = lpf[i];
         if (i != q.pe)
           res.f_[i] = R::mul(res.f_[i / q.pe], res.f_[q.pe]);
         else
@@ -352,10 +352,10 @@ public:
   {
     DirichletSeries res(n_);
     if (n_ <= 1) return res;
-    LinearSieve::Omega(n_);
+    Eratosthenes::Omega(n_);
     const auto integers = internal::dirichlet_integers<R>(int(msb_pos(n_)));
     for (int i = 2; i <= n_; i++)
-      res.f_[i] = R::mul(integers[LinearSieve::Omega(i)], f_[i]);
+      res.f_[i] = R::mul(integers[Eratosthenes::Omega(i)], f_[i]);
     return res;
   }
 
@@ -367,10 +367,10 @@ public:
     if (n_ == 0) return res;
     assert(f_[1] == R::e0());
     res.f_[1] = constant;
-    LinearSieve::Omega(n_);
+    Eratosthenes::Omega(n_);
     const auto &inverse = internal::dirichlet_integer_inverses<R>(int(msb_pos(n_)));
     for (int i = 2; i <= n_; i++)
-      res.f_[i] = R::mul(inverse[LinearSieve::Omega(i)], f_[i]);
+      res.f_[i] = R::mul(inverse[Eratosthenes::Omega(i)], f_[i]);
     return res;
   }
 
@@ -383,12 +383,12 @@ public:
     if (!multiplicative_)
       return (diff() / *this).integ();
     DirichletSeries res(n_);
-    LinearSieve::reserve(n_);
+    const auto lpf = Eratosthenes::lpf_table(n_);
     const auto integers = internal::dirichlet_integers<R>(int(msb_pos(n_)));
     const auto &inverse = internal::dirichlet_integer_inverses<R>(int(msb_pos(n_)));
     for (int i = 2; i <= n_; i++)
     {
-      const auto q = LinearSieve::lpf_[i];
+      const auto q = lpf[i];
       if (i != q.pe) continue;
       S value = R::mul(integers[q.e], f_[i]);
       for (int a = q.p, b = i / q.p, j = 1; b > 1; a *= q.p, b /= q.p, j++)
@@ -404,12 +404,13 @@ public:
     static_assert(internal::dirichlet_has_inv<R>::value, "R::inv is required");
     if (n_ == 0) return unit(n_);
     assert(f_[1] == R::e0());
-    LinearSieve::Omega(n_);
+    Eratosthenes::Omega(n_);
     const auto integers = internal::dirichlet_integers<R>(int(msb_pos(n_)));
     const auto &inverse = internal::dirichlet_integer_inverses<R>(int(msb_pos(n_)));
+    const auto lpf = Eratosthenes::lpf_table(n_);
     bool primepowers_only = true;
     for (int i = 2; i <= n_; i++)
-      if (f_[i] != R::e0() && LinearSieve::lpf_[i].pe != i)
+      if (f_[i] != R::e0() && lpf[i].pe != i)
       {
         primepowers_only = false;
         break;
@@ -419,7 +420,7 @@ public:
     {
       for (int i = 2; i <= n_; i++)
       {
-        const auto q = LinearSieve::lpf_[i];
+        const auto q = lpf[i];
         if (i != q.pe)
           res.f_[i] = R::mul(res.f_[q.pe], res.f_[i / q.pe]);
         else
@@ -439,7 +440,7 @@ public:
       const auto weighted = diff();
       for (int i = 1; i <= n_; i++)
       {
-        if (i > 1) res.f_[i] = R::mul(res.f_[i], inverse[LinearSieve::Omega(i)]);
+        if (i > 1) res.f_[i] = R::mul(res.f_[i], inverse[Eratosthenes::Omega(i)]);
         if (res.f_[i] == R::e0()) continue;
         for (int j = 2; j <= n_ / i; j++)
           res.f_[i * j] = R::add(res.f_[i * j], R::mul(res.f_[i], weighted.f_[j]));

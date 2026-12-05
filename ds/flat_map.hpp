@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../template/template_all_but_modint.hpp"
-#include "internal_dump_content.hpp"
 
 #include "coordinate_compression.hpp"
 
@@ -70,21 +69,17 @@ struct FlatMap
 };
 
 #ifdef LOCAL
+namespace library_dump_detail
+{
+  template <class Key, class Value>
+  struct MapTraits<FlatMap<Key, Value>> : DirectMap<FlatMap<Key, Value>> {};
+}
+
 namespace cpp_dump::_detail
 {
   template <class Key, class Value>
   inline constexpr bool is_container<FlatMap<Key, Value>> = false;
-
   template <class Key, class Value>
-  inline string export_object_generic(
-      const FlatMap<Key, Value> &value, const string &indent,
-      size_t last_line_length, size_t current_depth, bool fail_on_newline,
-      const export_command &command)
-  {
-    return export_named_content<library_dump_detail::MapFields>(
-        value, [&]() -> decltype(auto) { return (value); },
-        indent, last_line_length, current_depth, fail_on_newline, command);
-  }
-
+  inline constexpr bool is_iterable_like<FlatMap<Key, Value>> = true;
 }
 #endif

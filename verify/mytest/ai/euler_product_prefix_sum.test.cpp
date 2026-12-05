@@ -95,7 +95,7 @@ void totient_test()
   {
     const int root = int(iroot(n, 2));
     vvc<pair<ll, typename R::S>> factors, weights, transformed;
-    for (int p : LinearSieve::primes(n + 1))
+    for (int p : Eratosthenes::primes(n + 1))
     {
       vc<pair<ll, typename R::S>> factor, weight;
       for (ll d = p - 1, pe = p; d <= n; d *= p, pe *= p)
@@ -106,12 +106,12 @@ void totient_test()
     const auto result = euler_product_prefix_sum<R>(n, factors);
     const auto sum = euler_product_prefix_sum<R>(n, weights);
     // 大素数側を集約しても同じ全累積和になる。重みは w(x)=x も試す。
-    const int small = int(LinearSieve::primes(root + 1).size());
+    const int small = int(Eratosthenes::primes(root + 1).size());
     factors.resize(small); weights.resize(small);
     auto tail_value = [&](ll x, bool weight)
     {
       ll value = 1;
-      for (int p : LinearSieve::primes(int(x + 1)))
+      for (int p : Eratosthenes::primes(int(x + 1)))
       {
         if (p > root + 1) value += weight ? p : 1;
       }
@@ -151,7 +151,7 @@ void large_totient_test()
   const int k = int(iroot(n, 2));
   const auto pi = prime_prefix_sum(DirichletPrefixSum<R>(n, zeta_prefix_sum));
   const DirichletPrefixSum<R> shifted(n, [&](ll x) { return pi.F(x) + is_prime(x + 1); });
-  const auto primes = LinearSieve::primes(k + 1);
+  const auto primes = Eratosthenes::primes(k + 1);
   auto dfs = [&](auto &&self, ll t, int begin) -> ll
   {
     const ll count = shifted.F(t) - begin;

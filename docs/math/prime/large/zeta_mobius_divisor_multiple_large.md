@@ -122,7 +122,7 @@ ZetaMobiusDivisorMultipleLarge(ll m, const F &fac)
 ```
 
 `fac` に $m$ の素因数分解形を渡す。
-`vector`、`array`、`span`、線形篩の範囲、`StoredFactorization` などを受け取る。
+`vector`、`array`、`span`、エラトステネスの篩の範囲、`StoredFactorization` などを受け取る。
 入力を内部の `vector<PrimePower<ll>>` にコピーして所有するため、構築後に入力を破棄できる。
 
 ##### 制約

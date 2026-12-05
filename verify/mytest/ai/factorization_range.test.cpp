@@ -83,12 +83,12 @@ void check_range(const F &fac, const vc<PrimePower<ll>> &expected)
 
 void test_producers()
 {
-  static_assert(FactorizationRange<LinearSieve::FactorRange<int>>);
+  static_assert(FactorizationRange<Eratosthenes::FactorRange<int>>);
 #if __cplusplus >= 202002L
-  static_assert(ranges::view<LinearSieve::FactorRange<int>>);
-  static_assert(ranges::borrowed_range<LinearSieve::FactorRange<int>>);
+  static_assert(ranges::view<Eratosthenes::FactorRange<int>>);
+  static_assert(ranges::borrowed_range<Eratosthenes::FactorRange<int>>);
 #endif
-  static_assert(sizeof(LinearSieve::FactorRange<int>) == sizeof(int));
+  static_assert(sizeof(Eratosthenes::FactorRange<int>) == sizeof(int));
   static_assert(FactorizationRange<StoredFactorization<ll>>);
   static_assert(FactorizationRange<array<PrimePower<ll>, 2>>);
   static_assert(!FactorizationRange<vc<int>>);
@@ -96,16 +96,16 @@ void test_producers()
   for (int n = 1; n <= 5000; ++n)
   {
     const auto expected = oracle_factorization(n);
-    const auto sieve = LinearSieve::factorize<ll>(n);
+    const auto sieve = Eratosthenes::factorize<ll>(n);
     const auto stored = factorize(n);
     check_range(sieve, expected);
     check_range(stored, expected);
     vc<PrimePower<ll>> a = sieve, b = stored;
     assert(a == expected && b == expected);
   }
-  auto iterator = LinearSieve::factorize(12).begin();
+  auto iterator = Eratosthenes::factorize(12).begin();
   const auto first = *iterator;
-  LinearSieve::reserve(1000000);
+  Eratosthenes::lpf_table(1000000);
   assert(*iterator == first && (*++iterator).p == 3);
   const ll primorial = 614889782588491410LL;
   const auto many = factorize(primorial);
@@ -151,7 +151,7 @@ void test_consumers()
 {
   for (int n = 1; n <= 1000; ++n)
   {
-    const auto sieve = LinearSieve::factorize(n);
+    const auto sieve = Eratosthenes::factorize(n);
     const auto stored = factorize(n);
     vc<ll> expected_divisors, expected_primes;
     ll phi = 0;
@@ -194,12 +194,12 @@ void test_consumers()
   check_range(subrange, oracle_factorization(12));
 #endif
   const array<PrimePower<u128>, 1> wide_fac{{{5, 1, 5}}};
-  const auto mixed = factorized_mul(LinearSieve::factorize(12), wide_fac);
+  const auto mixed = factorized_mul(Eratosthenes::factorize(12), wide_fac);
   static_assert(is_same_v<remove_cv_t<decltype(mixed)>, vc<PrimePower<u128>>>);
   assert(mixed.size() == 3 && mixed[2] == wide_fac[0]);
-  const auto wide_sieve = LinearSieve::factorize<u128>(12);
+  const auto wide_sieve = Eratosthenes::factorize<u128>(12);
   assert(euler_phi(wide_sieve) == 4 && divisors_sorted(wide_sieve) == divisors_sorted(array_fac));
-  const auto qualified_sieve = LinearSieve::factorize<const int>(12);
+  const auto qualified_sieve = Eratosthenes::factorize<const int>(12);
   assert(factors(qualified_sieve) == vc<int>({2, 3}));
   const StoredFactorization<const u128> qualified_stored(wide_sieve);
   assert(divisors_sorted(qualified_stored) == divisors_sorted(array_fac));
@@ -214,19 +214,19 @@ void test_orders()
 {
   for (int m = 2; m <= 100; ++m)
   {
-    const ll phi = euler_phi(LinearSieve::factorize(m));
+    const ll phi = euler_phi(Eratosthenes::factorize(m));
     for (int x = 1; x < m; ++x) if (gcd(x, m) == 1)
     {
       const ll expected = oracle_order(x, m);
-      assert(order_mod(x, m, LinearSieve::factorize(phi)) == expected);
+      assert(order_mod(x, m, Eratosthenes::factorize(phi)) == expected);
       assert(order_mod(x, m, factorize(phi)) == expected);
     }
   }
-  for (int p = 2; p <= 500; ++p) if (LinearSieve::is_prime(p))
+  for (int p = 2; p <= 500; ++p) if (Eratosthenes::is_prime(p))
   {
     ll expected = 1;
     while (oracle_order(expected, p) != p - 1) ++expected;
-    const auto sieve = LinearSieve::factorize(p - 1);
+    const auto sieve = Eratosthenes::factorize(p - 1);
     assert(primitive_root_min(p, sieve) == expected);
     assert(primitive_root_min(p, factorize(p - 1)) == expected);
     assert(oracle_order(primitive_root(p, sieve), p) == p - 1);
@@ -270,7 +270,7 @@ void test_segmented_and_transform()
       assert(transformed.get_by_d(d) == expected && restored.get_by_d(d) == d);
     }
   }
-  const auto sieve = LinearSieve::factorize(12);
+  const auto sieve = Eratosthenes::factorize(12);
   const auto stored = factorize(12);
   assert(euler_phi(sieve) == euler_phi(stored));
   dump(sieve, sieve.begin(), stored, stored.begin(), all[11]);

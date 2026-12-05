@@ -175,7 +175,7 @@ using R = RingAddSubMul<ll>;
 DirichletPrefixSum<R> squares(N, [](ll x) { return iroot(x, 2); });
 const int limit = iroot(N, 3);
 vvc<pair<ll, R::S>> factors;
-for (ll p : LinearSieve::primes(limit)) {
+for (ll p : Eratosthenes::primes(limit)) {
   factors.push_back({{p * p * p, 1}});
 }
 auto result = euler_product_prefix_sum(squares, factors);
@@ -236,7 +236,7 @@ const int root = int(iroot(N, 2));
 auto pi = prime_prefix_sum(DirichletPrefixSum<R>(N, zeta_prefix_sum));
 vvc<pair<ll, R::S>> factors;
 ll small_primes = 0;
-for (int p : LinearSieve::primes(root + 1)) {
+for (int p : Eratosthenes::primes(root + 1)) {
   ++small_primes;
   vc<pair<ll, R::S>> factor;
   for (ll cost = p - 1; cost <= N;) {

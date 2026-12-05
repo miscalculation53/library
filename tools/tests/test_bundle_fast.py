@@ -193,6 +193,89 @@ struct Box
             self.assertTrue(calls)
             self.assertNotIn('Box(int)',result)
 
+    def test_first_declaration_checkpoint_keeps_user_code_and_important_comments(self):
+        block = '#if defined(LOCAL)\nint debug_value = 19;\n#endif\n'
+        source = self.marked('//! library notice\ntemplate<class T>\nint dormant() { return sizeof("'
+                             + 'x' * 70000 + '"); }\n')
+        source += block + 'int main() { return sizeof("' + 'y' * 71000 + '") != 71001; } // user note\n'
+        with self.compiler() as compiler:
+            writer = s.CheckpointWriter(self.root / 'bundle.cpp', self.reporter)
+            writer.current = source
+            writer.preserve_below = 65536
+            class Published(Exception):
+                pass
+            save = writer.save
+            def stop_at_checkpoint(stage, value):
+                self.assertTrue(save(stage, value))
+                raise Published()
+            with patch.object(writer, 'save', side_effect=stop_at_checkpoint), self.assertRaises(Published):
+                f.try_cleanup(s, source, compiler=compiler, writer=writer, reporter=self.reporter,
+                              target_bytes=65536, priority_bytes=131072, keep_comments={'// user note'},
+                              feature_token=self.token)
+            value = writer.path.read_text()
+            self.assertEqual(writer.reached_limits, {131072})
+            self.assertNotIn('dormant', value)
+            for required in (block, '//! library notice', '// user note', 'y' * 71000):
+                self.assertIn(required, value)
+
+    def test_first_declaration_checkpoint_rejects_failed_proofs(self):
+        unresolved = 'extern int missing();\nint main(){return missing();}\n'
+        for original, proposal in [
+            ('int main(){return 0;}\n', 'int main(){return 1;}\n'),
+            (unresolved, unresolved),
+            ('int main(){return 0;}\n', 'int main(){return invalid;}\n'),
+        ]:
+            with self.subTest(proposal=proposal), self.compiler() as compiler:
+                writer = s.CheckpointWriter(self.root / 'bundle.cpp', self.reporter)
+                with patch.object(f, 'primary_declaration_candidate', return_value=proposal):
+                    f.try_primary_declarations(s, original, original, [], [], self.token, compiler,
+                                               writer, 131072, 1, ())
+                self.assertFalse(writer.path.exists())
+
+    def test_body_only_checkpoint_can_succeed_when_declaration_removal_changes_the_object(self):
+        library = 'template<class T>\nint unused(){return sizeof("' + 'x' * 72000 + '");}\n'
+        user = 'int main(){return sizeof("' + 'y' * 71000 + '") != 71001;}\n'
+        original = library + user
+        lines = original.splitlines(keepends=True)
+        offsets = [0]
+        for line in lines:
+            offsets.append(offsets[-1] + len(line))
+        with self.compiler() as compiler:
+            writer = s.CheckpointWriter(self.root / 'bundle.cpp', self.reporter)
+            writer.preserve_below = 65536
+            wrong = user.replace('!=', '==')
+            with patch.object(f, 'primary_declaration_candidate', return_value=wrong):
+                f.try_primary_declarations(s, original, original, ['math', 'math', None], offsets, self.token,
+                                           compiler, writer, 131072, 65536, ())
+            value = writer.path.read_text()
+            self.assertIn(user, value)
+            self.assertIn('int unused()', value)
+            self.assertNotIn('x' * 100, value)
+            self.assertEqual(writer.reached_limits, {131072})
+
+    def test_priority_declaration_with_conditional_initializer(self):
+        library = ('#if 1\nnamespace config {\n'
+                   'template<class T>\ninline constexpr int unused_number =\n'
+                   '#if 0\n1;\n#else\nsizeof("' + 'x' * 70000 + '");\n#endif\n}\n#endif\n')
+        user = 'int main(){return sizeof("' + 'y' * 71000 + '") != 71001;}\n'
+        original = self.marked(library) + user
+        initial, owners = f.feature_lines(s, original, self.token)
+        with self.compiler() as compiler:
+            _, trimmed, offsets, _ = f.prepare_primary_source(s, original, initial, owners, self.token, compiler)
+            writer = s.CheckpointWriter(self.root / 'bundle.cpp', self.reporter)
+            writer.preserve_below = 65536
+            f.try_primary_declarations(s, original, trimmed, owners, offsets, self.token, compiler,
+                                       writer, 131072, 65536, ())
+            self.assertEqual(writer.reached_limits, {131072})
+            self.assertNotIn('unused_number', writer.path.read_text())
+            self.assertIn(user, writer.path.read_text())
+
+    def test_constructor_initializer_is_not_selected_as_a_function_definition(self):
+        source = ('template<class T>\nstruct Box {\n  T field;\n'
+                  '  template<class U> Box(const U &x) noexcept : field(x) {}\n};\n')
+        candidates = f.definition_candidates(s, source, ['math'] * len(source.splitlines()), include_declarations=True)
+        self.assertFalse(any(item.name == 'field' for item in candidates))
+
     def test_early_declaration_checkpoint_publishes_only_after_validation(self):
         source = """template<class T>
 struct Box
@@ -318,6 +401,107 @@ int main(){pair<int,int> x{1,2};x+=pair{3,4};return x.first!=4;}
             compiler.submission_optimization = "-O0"
             self.assertIsNotNone(optimized)
             self.assertNotEqual(compiler.preprocessed_code_fingerprint(source), optimized)
+
+    def test_emitted_function_locations_follow_line_controls(self):
+        source = '''#line 700
+template<class T>
+int pick(T x) { return x + 1; }
+#line 900
+template<class T>
+int pick(T x, T y) { return x + y; }
+int main() { return pick(1) - 2; }
+'''
+        with self.compiler() as compiler:
+            reference, headers = compiler.submission_reference(source)
+            digest = hashlib.sha256(source.encode()).hexdigest()
+            emitted = compiler.emitted_line_cache[digest]
+            self.assertIn(2, emitted)
+            self.assertNotIn(5, emitted)
+            groups = f.definition_groups(s, source, ['library'] * len(source.splitlines()),
+                                         compiler, instantiated=headers, emitted_lines=emitted)
+            proposal = f.mask_ranges(s, source, [edit for edits in groups.values() for edit in edits])
+            self.assertIn('return x + 1;', proposal)
+            self.assertNotIn('return x + y;', proposal)
+            self.assertEqual(compiler.submission_object_signature(proposal), reference)
+
+    def test_template_dump_locations_follow_line_controls(self):
+        source = '''#line 700
+template<class T>
+int dormant(T x) { return x + 1; }
+int main() { return 0; }
+'''
+        with self.compiler() as compiler:
+            candidates = s.uninstantiated_template_candidates(source, compiler=compiler, keep_functions=set())
+            self.assertEqual([(item.start, item.end, item.name) for item in candidates], [(1, 2, 'dormant')])
+
+    def test_template_cleanup_reuses_linked_instances_without_confusing_scopes(self):
+        source = '''template<class T> int live(T x) { return x + 1; }
+template<class T> int dormant(T x) { return x + 2; }
+namespace Other {
+template<class T> int live(T x) { return x + 3; }
+}
+template<class T> struct Box {
+  int live(T x) { return x + 4; }
+  int dormant(T x) { return x + 5; }
+};
+int main() { Box<int> box; return live(1) + box.live(0) - 6; }
+'''
+        def candidates(text, **kwargs):
+            return f.definition_candidates(s, text, ['library'] * len(text.splitlines()))
+        with self.compiler() as compiler:
+            self.assertTrue(compiler.validate_submission(source)[0])
+            writer = s.CheckpointWriter(self.root / 'bundle.cpp', self.reporter)
+            writer.current = source
+            with patch.object(s, 'uninstantiated_template_candidates', side_effect=candidates), \
+                 patch.object(s, 'reduce_template_body_candidates', wraps=s.reduce_template_body_candidates) as reduced, \
+                 patch.object(compiler, '_analyze_ipa', return_value=[]):
+                result = s.cleanup_text(source, compiler=compiler, writer=writer, cppcheck=None,
+                                        keep_functions=s.DEFAULT_KEEP_FUNCTIONS, max_passes=0,
+                                        safe_only=False, require_validation=True, reporter=self.reporter)
+            text, items = reduced.call_args_list[0].args[:2]
+            scopes = f.function_scopes(s, text, items)
+            self.assertEqual({(item.name, tuple(scopes[item])) for item in items},
+                             {('dormant', ()), ('live', ('Other',)), ('dormant', ('Box',))})
+            self.assertIn('return x + 1;', result)
+            self.assertIn('return x + 4;', result)
+            self.assertNotIn('return x + 2;', result)
+            self.assertNotIn('return x + 3;', result)
+            self.assertNotIn('return x + 5;', result)
+            self.assertTrue(compiler.validate_submission(result)[0])
+
+    def test_ipa_dump_locations_follow_line_controls(self):
+        source = '''#line 700
+int dormant(int x) { return x + 1; }
+#line 900
+int main() { return 0; }
+'''
+        with self.compiler() as compiler:
+            functions = compiler.ipa_unused_functions(source)
+            self.assertTrue(any(line == 2 and 'dormant' in signature for line, signature in functions))
+            candidates = s.unreachable_function_body_candidates(
+                source, compiler=compiler, keep_functions=set(), functions=functions)
+            self.assertEqual([(item.start, item.end, item.name) for item in candidates], [(1, 1, 'dormant')])
+
+    def test_ambiguous_line_controls_disable_emission_selection(self):
+        for prefix in ['#line 700 "other.cpp"\n', '#if 1\n#line 700\n#endif\n']:
+            source = prefix + 'int main() { return 0; }\n'
+            with self.subTest(prefix=prefix), self.compiler() as compiler:
+                self.assertTrue(compiler.validate_submission(source)[0])
+                digest = hashlib.sha256(source.encode()).hexdigest()
+                self.assertNotIn(digest, compiler.emitted_line_cache)
+                self.assertEqual(compiler.uninstantiated_template_functions(source), [])
+                self.assertEqual(compiler.ipa_unused_functions(source), [])
+
+    def test_repeated_logical_lines_disable_emission_selection(self):
+        source = '''#line 700
+template<class T> int dormant(T x) { return x + 1; }
+#line 700
+int main() { return 0; }
+'''
+        with self.compiler() as compiler:
+            self.assertTrue(compiler.validate_submission(source)[0])
+            self.assertNotIn(hashlib.sha256(source.encode()).hexdigest(), compiler.emitted_line_cache)
+            self.assertEqual(compiler.uninstantiated_template_functions(source), [])
 
     def test_qualified_missing_member_diagnostic_allows_one_retry(self):
         source = """namespace Needed {
@@ -1083,6 +1267,17 @@ int main(){return Box(0).top;}
         source += "int main(){return NEXT;}\n"
         with self.compiler() as compiler:
             self.assertIsNone(self.reduce(compiler, source))
+
+    def test_priority_checkpoint_detects_counter_in_external_assert(self):
+        (self.root / 'counter.hpp').write_text('#define assert(x) ((void)__COUNTER__)\n')
+        source = '#include "counter.hpp"\n' + self.marked('int unused(){assert(0);return 0;}\n')
+        source += 'int main(){assert(1);return 0;}\n'
+        with self.compiler() as compiler:
+            writer = s.CheckpointWriter(self.root / 'bundle.cpp', self.reporter)
+            result = f.try_cleanup(s, source, compiler=compiler, writer=writer, reporter=self.reporter,
+                                   target_bytes=65536, feature_token=self.token, priority_bytes=131072)
+            self.assertIsNone(result)
+            self.assertFalse(writer.path.exists())
 
     def test_constructor_attribute_macro_keeps_its_type(self):
         for attribute in ['__attribute__((constructor))', '[[gnu::constructor]]']:

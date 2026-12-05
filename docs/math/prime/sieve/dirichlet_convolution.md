@@ -70,9 +70,10 @@ auto composed = a.compose_fps(vc<mint>{0, 1, 1, 2, 5, 14});
 
 以下では係数の基本演算・コピーを $O(1)$ とする。
 多項式環などでは、そのコストを別途掛ける。
-各演算の追加空間は $O(K)$。乗法性を利用する計算法では共有の `LinearSieve` を使い、
+各演算の追加空間は $O(K)$。乗法性を利用する計算法では共有の `Eratosthenes` を使い、
 篩はそれまでに要求された最大範囲に比例する空間を保持する。
 以下 $L=\lfloor\log_2 K\rfloor$ とする（$K=0$ では $L=0$）。
+以下の時間は共有表の準備後の値。演算に使う素数列や最小素因数表を初めて $K$ まで作る場合は、$O(K\log\log K)$ を加える。
 微積分等で必要な $\Omega$ の表も共有され、自動で必要な範囲まで伸びる。
 
 #### 係数環と除算の条件
@@ -528,7 +529,7 @@ DirichletSeries operator/(const S &a) const;
 
 $\Omega(ab)=\Omega(a)+\Omega(b)$ から、$\mathcal Df(i)=\Omega(i)f(i)$ は
 $\mathcal D(f\ast g)=(\mathcal Df)\ast g+f\ast(\mathcal Dg)$ を満たす。
-$\Omega$ の値は `LinearSieve::Omega` で必要な範囲まで自動で前計算する。
+$\Omega$ の値は `Eratosthenes::Omega` で必要な範囲まで自動で前計算する。
 
 log は $\mathcal D\log_{\ast}f=(\mathcal Df)/f$ により、微分・Dirichlet 除算・積分で計算する。
 exp は $b=\exp_{\ast}a$ に対して

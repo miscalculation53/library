@@ -314,7 +314,7 @@ int main()
 {
   random_dictionary<Trie<3, 0, TrieTestMonoid>>(20261128);
   random_dictionary<SparseTrie<int, TrieTestMonoid>>(20261129);
-  stable_values<Trie<3>>();
+  stable_values<Trie<3, 0>>();
   stable_values<SparseTrie<int>>();
   special_cases();
   cout << "Hello World\n";

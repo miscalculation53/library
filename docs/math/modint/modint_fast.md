@@ -32,9 +32,12 @@ assert(a * y == 1);
 ```cpp
 fast_modint<p> x;
 fast_modint<p> x(T v);
+fast_modint<p> x(string_view s);
 ```
 
 引数を省略すると $0$、整数 `v` を渡すとその剰余で初期化する。負数や 128 bit 整数も渡せる。前計算は `precompute`・`pow`・`inv`・除算で行う。
+
+[modint の文字列コンストラクタ](modint.md) と同じく、符号付きの十進文字列からも明示的に構築できる。`string`・`string_view`・文字列リテラルに対応し、文字列からの構築時には累乗・逆元の表を前計算しない。
 
 ##### 制約
 
@@ -43,7 +46,8 @@ fast_modint<p> x(T v);
 
 ##### 計算量
 
-- $O(1)$
+- 既定構築・整数からの構築は $O(1)$。
+- 文字列からの構築は、その長さを $n$ として $O(n)$。
 
 #### precompute
 

@@ -25,7 +25,7 @@ template <FactorizationRange F>
 ```
 
 $n$ の素因数分解形のみを `fac` に渡す。
-`vector`、`array`、`span`、線形篩の範囲、`StoredFactorization` などを受け取る。
+`vector`、`array`、`span`、エラトステネスの篩の範囲、`StoredFactorization` などを受け取る。
 
 ## 使用例
 
@@ -47,4 +47,4 @@ assert(carmichael(fac) == 2);
 - (1)：$O\left(\dfrac{\log n}{\log\log n}\right)$
 - (2)：$O\left(\dfrac{\log^2 n}{\log\log n}\right)$
 
-素因数分解形を生成する費用は別途必要。通常の `factorize(n)` と、篩を使う `LinearSieve::factorize(n)` のどちらの結果も渡せる。
+素因数分解形を生成する費用は別途必要。通常の `factorize(n)` と、篩を使う `Eratosthenes::factorize(n)` のどちらの結果も渡せる。

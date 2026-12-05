@@ -1,12 +1,18 @@
 #pragma once
 
 #include "template/template_all_but_modint.hpp"
-#include "math/prime/sieve/linear_sieve.hpp"
+#include "math/prime/sieve/eratosthenes.hpp"
 
 /**
  * @brief 区間篩
  * @docs docs/math/prime/sieve/segmented_sieve.md
  */
+
+namespace internal
+{
+  inline Eratosthenes::PrimeRange<> segmented_base_primes(ll r)
+  { return Eratosthenes::primes(iroot(r, 2)); }
+}
 
 // l <= x <= r, p | x, p != x を満たす素数 p と整数 x の組を列挙する。
 struct segmented_sieve
@@ -18,11 +24,10 @@ private:
   {
     ll l, r, x = 0;
     vc<ll> rem;
-    LinearSieve::PrimeRange<> primes;
+    Eratosthenes::PrimeRange<> primes;
     size_t prime_index = 0, rem_index = 0;
 
-    State(ll l, ll r) : l(l), r(r), rem(r - l + 1),
-                       primes(LinearSieve::primes(int(iroot(r, 2))))
+    State(ll l, ll r) : l(l), r(r), rem(r - l + 1), primes(internal::segmented_base_primes(r))
     {
       for (size_t i = 0; i < rem.size(); ++i) rem[i] = l + ll(i);
     }
@@ -186,11 +191,11 @@ public:
 };
 
 // res[x - l] に x の素因数分解を、素因数の昇順で格納する。
-SegmentedFactorization segmented_factorize(ll l, ll r)
+inline SegmentedFactorization segmented_factorize(ll l, ll r)
 {
   const auto range = segmented_sieve(l, r);
   const int n = r - l + 1;
-  const auto primes = LinearSieve::primes(int(iroot(r, 2)));
+  const auto primes = internal::segmented_base_primes(r);
   size_t capacity = n;
   if (size_t(n) >= primes.size<size_t>())
     for (ll p : primes)

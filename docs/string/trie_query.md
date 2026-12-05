@@ -5,7 +5,7 @@
 [Trie](trie.md) と [SparseTrie](sparse_trie.md) の共通 API。
 文字列・数列をキーとして値を保持し、接頭辞、辞書順、順位、最長共通接頭辞に関する問い合わせを扱う。
 
-`Trie<CHAR_NUM, FIRST = 0, M = MonoidAdd<ll>>` と `SparseTrie<C = ll, M = MonoidAdd<ll>>` の `M` は可換モノイド。
+`Trie<CHAR_NUM, FIRST, M = MonoidAdd<ll>>` と `SparseTrie<C = ll, M = MonoidAdd<ll>>` の `M` は可換モノイド。
 `S = M::S` を各キーの値とし、未更新のキーの値は `M::e()` とする。
 以下の「和」は `M::op` による集約を表す。
 

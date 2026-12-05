@@ -25,8 +25,16 @@ struct LinearModArithmetic
   }
 };
 
-// (a*i+b) mod m (0 <= i < n) を分割する。n <= m/gcd(a,m)。
-// 各部分列の元の添字は l, l+gap, ...。全体の順序は並べ替わる。
+// (a*i+b) mod m (0 <= i < n) を等差数列であるような部分列に分解する
+// 制約: n <= m/gcd(a,m)
+// 各部分列は長さ n, 添字 l+j*gap, 値 a*j+b (0 <= j < n)
+// a<0 (減少部分列) のこともあるので注意
+// 
+// 複数周期のときの使い方:
+// - g=gcd(a,m), L=m/g とする
+// - 1 周期は長さ L で、値の多重集合は b%g + g*j (0 <= j < L)、これが floor(n/L) 個
+// - 残りが n%L 項で、その部分をライブラリに渡す
+// 
 //! https://codeforces.com/blog/entry/141889
 inline vc<LinearModArithmetic> split_linear_mod(ll n, ll m, ll a, ll b)
 {

@@ -5,8 +5,8 @@
 小さい文字集合の文字列・数列を扱う trie。各頂点の子を固定長配列で持つ。
 根の頂点番号は $0$ で、新しい頂点は作成順に番号を付ける。問題ごとに付加する頂点属性は利用者側の配列などで管理できる。
 
-`Trie<CHAR_NUM, FIRST = 0, M = MonoidAdd<ll>>` は、`FIRST` から始まる `CHAR_NUM` 種類の連続した値を扱う。
-英小文字列には `Trie<26, 'a'>`、$0$ 始まりの数列には `Trie<sigma>` を使う。
+`Trie<CHAR_NUM, FIRST, M = MonoidAdd<ll>>` は、`FIRST` から始まる `CHAR_NUM` 種類の連続した値を扱う。
+英小文字列には `Trie<26, 'a'>`、$0$ 始まりの数列には `Trie<sigma, 0>` を使う。
 大きい文字集合や疎な整数値には [SparseTrie](sparse_trie.md) を使う。方式の自動選択は行わない。
 
 文字列・数列には `vector`、`array`、`basic_string`、`basic_string_view`、初期化リストなどを渡せる。要素型は `i128`・`u128` を含む整数型でよい。
@@ -34,7 +34,7 @@ assert(!words.parent(0));
 for (auto [c, u] : words.children(0))
   assert(c == 'a' && u == path[1]);
 
-Trie<3> numbers;
+Trie<3, 0> numbers;
 int v = numbers.ensure_node<int>({2, 0, 1});
 assert(numbers.to_vector<int>(v) == vc<int>({2, 0, 1}));
 ```
@@ -46,7 +46,7 @@ assert(numbers.to_vector<int>(v) == vc<int>({2, 0, 1}));
 #### コンストラクタ
 
 ```cpp
-template <int CHAR_NUM, auto FIRST = 0, class M = MonoidAdd<ll>>
+template <int CHAR_NUM, auto FIRST, class M = MonoidAdd<ll>>
 Trie()
 ```
 

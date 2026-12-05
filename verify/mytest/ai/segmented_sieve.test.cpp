@@ -82,17 +82,23 @@ void test_shared_sieve()
 {
   const auto range = segmented_sieve(94, 94);
   auto it = range.begin();
-  LinearSieve::reserve(10000);
+  const ll square = 999983LL * 999983;
+  const auto square_factors = segmented_factorize(square, square);
+  assert((square_factors[0].size() == 1 && square_factors[0][0] == PrimePower<ll>(999983, 2, square)));
+  assert(Eratosthenes::lpf_limit() == 0);
+  Eratosthenes::lpf_table(10000);
   assert((*it++ == pair<ll, ll>{2, 94}));
   assert((*it++ == pair<ll, ll>{47, 94}));
   assert(it == range.end());
+  const auto implicit = segmented_factorize(94, 94);
+  assert(implicit[0][0].p == 2 && implicit[0][1].p == 47);
   check_interval(94, 94);
 
   vc<pair<ll, ll>> actual;
   for (auto [p, x] : segmented_sieve(90, 110))
   {
     // 列挙中の共有篩の拡張と、別の区間の列挙。
-    LinearSieve::reserve(30000);
+    Eratosthenes::lpf_table(30000);
     check_interval(1, 30);
     actual.emplace_back(p, x);
   }

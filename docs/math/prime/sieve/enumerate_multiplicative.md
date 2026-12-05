@@ -88,7 +88,7 @@ $f(p^e)$ を返す。両方呼べる場合は単引数を優先する。
 
 ##### 計算量
 
-- $O(n)$ に、各素数冪でのコールバック評価時間の合計を加えたもの。
+- LPF 表の準備後は $O(n)$ に、各素数冪でのコールバック評価時間の合計を加えたもの。初回の LPF 表の構築に $O(n\log\log n)$ を使う。
 
 #### enumerate_completely_multiplicative
 
@@ -111,7 +111,7 @@ auto enumerate_completely_multiplicative(int n, const F &f_primepower);
 
 ##### 計算量
 
-- コールバックが $O(t)$ 時間なら $O(n+\pi(n)t)$。
+- LPF 表の準備後は、コールバックが $O(t)$ 時間なら $O(n+\pi(n)t)$。初回の LPF 表の構築に $O(n\log\log n)$ を使う。
 
 
 ##### 制約
@@ -139,7 +139,7 @@ auto enumerate_completely_multiplicative(int n, const F &f_primepower);
 
 ## アルゴリズム
 
-共有の `LinearSieve` で最小素因数の冪 $p^e$ を求め、
+共有の `Eratosthenes` で最小素因数の冪 $p^e$ を求め、
 $f(n)=f(p^e)f(n/p^e)$ から順に復元する。
 完全乗法的な場合は $f(n)=f(p)f(n/p)$ を使う。
 

@@ -37,12 +37,6 @@ namespace library_dump_detail
     inline static constexpr array<string_view, 2> labels{"value", "indices"};
   };
 
-  struct MapFields : TupleFields
-  {
-    inline static constexpr char name[] = "Entry";
-    inline static constexpr array<string_view, 2> labels{"key", "value"};
-  };
-
   template <class Fields, class T>
   struct Entry
   {

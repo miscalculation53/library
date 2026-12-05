@@ -1,5 +1,9 @@
 #define PROBLEM "https://judge.u-aizu.ac.jp/onlinejudge/description.jsp?id=ITP1_1_A"
 
+#if defined(__GNUC__)
+#pragma GCC diagnostic error "-Wdeprecated-declarations"
+#endif
+
 #include "math/compare_fraction.hpp"
 #include "math/rational.hpp"
 #include <boost/multiprecision/cpp_int.hpp>
@@ -30,6 +34,8 @@ static_assert(compare_fraction(1, 3, 2, 5) == -1);
 static_assert(compare_fraction(1, -2, -2, 4) == 0);
 static_assert(compare_fraction(0, -3, 0ULL, 7ULL) == 0);
 static_assert(compare_fraction(-1, 1, 1u, 1u) == -1);
+static_assert(compare_fraction((u128(1) << 100) + 1, u128(1) << 100,
+                              u128(1) << 100, (u128(1) << 100) - 1) == -1);
 
 int main()
 {

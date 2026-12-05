@@ -113,12 +113,12 @@ int main()
   assert(!single.heavy_child(0));
   assert(single.la(0, 0) == 0 && !single.la(0, 1));
   assert(single.jump(0, 0, 0) == 0 && !single.jump(0, 0, 1));
-  Trie<2> trie;
+  Trie<2, 0> trie;
   assert(!trie.parent<unsigned>(0) && !trie.child<unsigned>(0, 0));
   assert(trie.ensure_node(vc<int>{}) == 0);
   int v = trie.ensure_node(vc<int>{0});
   assert(trie.parent<unsigned>(v) == 0 && trie.child<unsigned>(0, 0) == unsigned(v));
-  AhoCorasick<2> aho(vvc<int>{{}, {0}});
+  AhoCorasick<2, 0> aho(vvc<int>{{}, {0}});
   assert(!aho.failure<unsigned>(0) && aho.failure<unsigned>(1) == 0);
   mt19937 rng(56217);
   for (int n = 0; n <= 10; ++n) for (int trial = 0; trial < 30; ++trial)

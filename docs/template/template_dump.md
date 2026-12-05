@@ -34,6 +34,10 @@
 map<int, string> m{{1, "one"}, {2, "two"}};
 dump(m); // { 1: "one", 2: "two" }（キーの 1, 2 はシアン）
 
+HashMap<int, string> hm; // ds/hash_map.hpp を include
+hm[1] = "one";
+dump(hm); // { 1: "one" }
+
 vector<int> a{1, 2};
 dump(a | cp::index() | cp::bin(4)); // 添字付きの二進数表示
 dump(a | cp::bin(4) | cp::index()); // 同じ表示
@@ -47,6 +51,8 @@ dump(a | cp::bin(4) | cp::index()); // 同じ表示
 入れ子の map や、`cp::rat()` で有理数にしたキーにも適用する。
 キーが `pair` などの場合は、そのキー全体を同じ色にする。単独の `pair`・`tuple` の配色は変更しない。
 
+`HashMap`、`FlatMap`、`DefaultMap`、`DefaultUnorderedMap`、`DefaultHashMap`、`OrderedMapTree`、`LazyOrderedMapTree` も、標準の map と同じ `{ key: value, ... }` 形式と配色で表示する。各型の走査順を保つ。
+
 ```cpp
 cp::options::map_key_color = "\x1b[35m"; // キーをマゼンタに変更
 cp::options::map_key_color.clear();     // キーの特別な配色を無効にする
@@ -55,6 +61,30 @@ cp::options::map_key_color.clear();     // キーの特別な配色を無効に�
 設定の既定値は `"\x1b[36m"`。
 `cp::options::es_style = cp::types::es_style_t::no_es` のときは色を付けない。
 表示件数の制限、改行、`cp::front()`、キー・値それぞれの表示コマンドも引き続き利用できる。
+
+#### その他の自作 map 型の登録
+
+独自の型 `MyMap` が、`const` で呼べる `begin()`・`end()`・`size()`・`empty()` を持ち、走査時に `pair<Key, Value>` またはその参照を返す場合は、型の定義後に次を置くと同じ表示を利用できる。
+
+```cpp
+#ifdef LOCAL
+namespace library_dump_detail
+{
+  template <>
+  struct MapTraits<MyMap> : DirectMap<MyMap> {};
+}
+namespace cpp_dump::_detail
+{
+  template <>
+  inline constexpr bool is_container<MyMap> = false;
+  template <>
+  inline constexpr bool is_iterable_like<MyMap> = true;
+}
+#endif
+```
+
+`begin()`・`end()` のイテレータには、間接参照・前置 `++`・`!=` を使えることが必要。
+登録すると、通常の `dump` と `cp::rat()` の両方が map の表示処理を使う。
 
 ##### 制約
 

@@ -38,7 +38,7 @@ void main2()
   {
     if (val.at(x - L) != 1)
       cnt.at(x - L)++;
-    if (LinearSieve::is_prime(cnt.at(x - L)))
+    if (Eratosthenes::is_prime(cnt.at(x - L)))
       ans++;
   }
   rep(x, L, R + 1) dump(x, cnt.at(x - L));

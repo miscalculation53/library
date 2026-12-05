@@ -17,7 +17,7 @@ namespace internal
     const int root = int(iroot(n, 2));
     assert(n == 0 || a.F(1) == R::e1());
     DirichletPrefixSum<R> dp(n, [&](ll x) { return R::add(a.F(x), R::minus(R::e1())); });
-    for (int p : LinearSieve::primes(root))
+    for (int p : Eratosthenes::primes(root))
     {
       const auto fp = R::add(a.F(p), R::minus(a.F(p - 1))), before = dp.F(p - 1);
       auto update = [&](ll x)
@@ -39,7 +39,7 @@ namespace internal
     const ll n = prime_sum.n();
     const int root = int(iroot(n, 2));
     assert(n == 0 || prime_sum.F(1) == R::e0());
-    const auto primes = LinearSieve::primes(root);
+    const auto primes = Eratosthenes::primes(root);
     DirichletPrefixSum<R> res(n, [&](ll x) { return prime_sum.F(x); });
     for (int pi = primes.size<int>() - 1; pi >= 0; pi--)
     {
@@ -111,7 +111,7 @@ namespace internal
     if (n == 0) return {};
     assert(a.F(1) == R::e1());
     const int root = int(iroot(n, 2)), cut = int(iroot(n, 6)), cube = int(iroot(n, 3));
-    const auto primes = LinearSieve::primes(root);
+    const auto primes = Eratosthenes::primes(root);
     vc<S> weight(root + 1, R::e0());
     for (int p : primes) weight[p] = R::add(a.F(p), R::minus(a.F(p - 1)));
     DirichletPrefixSum<R> dp(n, [&](ll x) { return R::add(a.F(x), R::minus(R::e1())); });
@@ -163,8 +163,8 @@ namespace internal
     if (n == 0) return DirichletPrefixSum<R>::unit(0);
     assert(prime_sum.F(1) == R::e0());
     const int root = int(iroot(n, 2)), cut = int(iroot(n, 6)), cube = int(iroot(n, 3));
-    const auto primes = LinearSieve::primes(root);
-    const size_t begin = LinearSieve::primes(cube).size<size_t>();
+    const auto primes = Eratosthenes::primes(root);
+    const size_t begin = Eratosthenes::primes(cube).size<size_t>();
     vc<S> fp(root + 1, R::e0()), fp2(fp);
     for (int p : primes)
     {
